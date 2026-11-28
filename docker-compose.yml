@@ -2,10 +2,10 @@
 name: financeplanner
 
 services:
-  # Real instance with your data (http://localhost:3000).
+  # http://localhost:3000
   # Needs a .env file: cp .env.example .env and fill in the values.
   financeplanner:
-    build: .
+    image: ghcr.io/seals187/financeplanner:latest
     ports:
       - "3000:80"
     container_name: financeplanner
@@ -17,24 +17,5 @@ services:
       - financeplanner_data:/data
     restart: unless-stopped
 
-  # Test instance with sample data (http://localhost:3001, login admin / admin1234).
-  # The project folder is mounted, so frontend changes are visible
-  # after a browser reload. Restart the container after changing server code.
-  financeplanner-test:
-    build: .
-    ports:
-      - "3001:80"
-    container_name: financeplanner-test
-    env_file: .env.test
-    environment:
-      DATA_DIR: /data
-      PORT: "80"
-      ENV_FILE: /dev/null
-    volumes:
-      - ./:/app
-      - /app/node_modules
-      - financeplanner_test_data:/data
-
 volumes:
   financeplanner_data:
-  financeplanner_test_data:

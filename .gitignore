@@ -17,3 +17,6 @@ data/
 .env.*
 !.env.example
 !.env.test
+
+# Local test instance (docker compose merges it automatically)
+docker-compose.override.yml

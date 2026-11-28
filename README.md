@@ -34,7 +34,8 @@ The app is protected by a login. Create your configuration first:
 ```bash
 cp .env.example .env
 # set ADMIN_USER, ADMIN_PASSWORD (min. 8 characters) and SESSION_SECRET
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
 On the first start the admin user is created from `ADMIN_USER` / `ADMIN_PASSWORD`
@@ -42,31 +43,8 @@ On the first start the admin user is created from `ADMIN_USER` / `ADMIN_PASSWORD
 `ADMIN_PASSWORD` are ignored unless `ADMIN_RESET_PASSWORD=true` is set for one restart.
 All options are documented in [`.env.example`](.env.example).
 
-| Service             | URL                   | Data                                   |
-|---------------------|-----------------------|----------------------------------------|
-| `financeplanner`      | http://localhost:3000 | your real data (volume `financeplanner_data`) |
-| `financeplanner-test` | http://localhost:3001 | sample data (volume `financeplanner_test_data`), login `admin` / `admin1234` (see `.env.test`) |
-
-The test instance mounts the project folder, so changes in `public/` are
-visible after a browser reload. Restart it after changing server code:
-
-```bash
-docker compose restart financeplanner-test
-```
-
-### Sample data
-
-The test instance fills itself with sample data on its first start. To
-reset it to fresh sample data at any time:
-
-```bash
-docker compose exec financeplanner-test npm run seed
-```
-
-The sample data covers three accounts, a reached goal, an active goal with a
-year of deposits, a goal that starts in the future, a goal past its target
-date, a goal without a monthly rate (with an initial balance and a transfer)
-and a goal without any deposits. All dates are relative to today.
+The app runs on http://localhost:3000, its data is stored in the volume
+`financeplanner_data`.
 
 ### Data, backups and upgrades
 
