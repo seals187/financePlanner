@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meine Finanzziele</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Own stylesheet -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+<div class="wrap">
+
+    <!-- ============ HEADER ============ -->
+    <header>
+        <h1 data-i18n="header.title">Meine Finanzziele</h1>
+    </header>
+
+
+    <!-- ============ TAB 1: MY GOALS ============ -->
+    <div id="tab-my-goals" class="tab-content">
+        <h2 data-i18n="myGoals.title">Meine Ziele</h2>
+        <div style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                <div>
+                    <label for="sort-goals" data-i18n="myGoals.sort" style="font-size: 11px; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; display: inline-block; margin-right: 6px;">Sortieren:</label>
+                    <select id="sort-goals" style="padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 12px; cursor: pointer;">
+                        <option value="manual" data-i18n="myGoals.sortManual">Manuell</option>
+                        <option value="progress" data-i18n="myGoals.sortProgress">% erreicht</option>
+                        <option value="date" data-i18n="myGoals.sortDate">Zieldatum</option>
+                    </select>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <label for="filter-category" data-i18n="myGoals.category" style="font-size: 11px; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap;">Kategorie:</label>
+                    <select id="filter-category" style="padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 12px; cursor: pointer;" onchange="render()">
+                        <option value="" data-i18n="myGoals.categoryAll">Alle</option>
+                        <option value="steuern">Steuern</option>
+                        <option value="kamera">Kamera</option>
+                        <option value="pc">PC</option>
+                        <option value="velo">Velo</option>
+                        <option value="auto">Auto</option>
+                        <option value="ferien">Ferien</option>
+                    </select>
+                </div>
+            </div>
+            <div style="display: flex; gap: 4px; align-items: center;">
+                <div style="display: flex; gap: 4px; background: rgba(71, 85, 105, 0.2); padding: 3px; border-radius: 6px;">
+                    <button type="button" id="view-normal-btn" class="view-btn active" style="padding: 6px 12px; font-size: 11px; border: none; background: var(--accent); color: white; border-radius: 5px; cursor: pointer; font-weight: 700; transition: all 0.2s ease;" data-i18n="myGoals.viewNormal" onclick="switchGoalView('normal')">📊 Detail</button>
+                    <button type="button" id="view-list-btn" class="view-btn" style="padding: 6px 12px; font-size: 11px; border: none; background: transparent; color: var(--muted); border-radius: 5px; cursor: pointer; font-weight: 700; transition: all 0.2s ease;" data-i18n="myGoals.viewList" onclick="switchGoalView('list')">📋 Liste</button>
+                </div>
+                <button type="button" id="drag-mode-btn" title="Verschiebe-Modus" style="padding: 6px 10px; font-size: 12px; border: 1px solid var(--border); background: transparent; color: var(--muted); border-radius: 5px; cursor: pointer; font-weight: 700; transition: all 0.2s ease;" onclick="toggleDragMode()">🔒</button>
+            </div>
+        </div>
+        <div id="goal-list"></div>
+    </div>
+
+    <!-- ============ TAB 2: NEW GOAL ============ -->
+    <div id="tab-new-goal" class="tab-content hidden">
+        <h2 data-i18n="newGoal.title">Neues Finanzziel</h2>
+        <form id="goal-form">
+            <div class="full">
+                <label for="g-name" data-i18n="newGoal.name">Name des Ziels</label>
+                <input type="text" id="g-name" data-i18n-placeholder="newGoal.namePlaceholder" placeholder="z.B. Notgroschen" required>
+            </div>
+            <div>
+                <label for="g-target" data-i18n="newGoal.target">Zielbetrag (CHF)</label>
+                <input type="number" id="g-target" placeholder="5000" min="1" required>
+            </div>
+            <div>
+                <label for="g-monthly" data-i18n="newGoal.monthly">Einzahlung pro Monat (CHF)</label>
+                <input type="number" id="g-monthly" placeholder="200" min="0" required>
+            </div>
+            <div class="full">
+                <label data-i18n="newGoal.targetDate">Zieldatum (optional)</label>
+                <button type="button" id="g-date-btn" class="date-picker-btn" data-i18n="newGoal.targetDate" onclick="openDatePicker('goal', 'target')" style="width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: rgba(30, 41, 59, 0.7); color: var(--ink); font-size: 14px; text-align: center; cursor: pointer;">
+                    Datum auswählen
+                </button>
+                <input type="hidden" id="g-date">
+                <input type="hidden" id="g-month">
+                <input type="hidden" id="g-year">
+            </div>
+            <div class="full">
+                <label style="font-weight: 600; margin-bottom: 8px;" data-i18n="newGoal.startDate">Startdatum (ab wann einzahlen?)</label>
+                <button type="button" id="g-start-date-btn" class="date-picker-btn" data-i18n="newGoal.noStartDate" onclick="openDatePicker('goal', 'start')" style="width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: rgba(30, 41, 59, 0.7); color: var(--ink); font-size: 14px; text-align: center; cursor: pointer;">
+                    Keine Angabe (sofort beginnen)
+                </button>
+                <input type="hidden" id="g-start-month">
+                <input type="hidden" id="g-start-year">
+            </div>
+            <div class="full">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px;">
+                    <label for="g-category" data-i18n="newGoal.category" style="white-space: nowrap;">Kategorie</label>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <select id="g-category" style="flex: 1; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; font-family: inherit; font-size: 14px; color: var(--ink); background: rgba(30, 41, 59, 0.7);">
+                        <option value="" data-i18n="newGoal.category">Kategorie wählen</option>
+                        <option value="steuern">Steuern</option>
+                        <option value="kamera">Kamera</option>
+                        <option value="pc">PC</option>
+                        <option value="velo">Velo</option>
+                        <option value="auto">Auto</option>
+                        <option value="ferien">Ferien</option>
+                    </select>
+                    <input type="text" id="g-category-custom" data-i18n-placeholder="newGoal.category" placeholder="Oder eigene" style="flex: 1; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; font-family: inherit; font-size: 14px; color: var(--ink); background: rgba(30, 41, 59, 0.7);">
+                </div>
+            </div>
+            <div class="full">
+                <label style="margin-bottom: 8px;" data-i18n="newGoal.icon">Icon für das Ziel</label>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(50px, 1fr)); gap: 8px; margin-bottom: 16px;">
+                    <button type="button" class="icon-btn" data-icon="💰" style="padding: 12px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 10px; font-size: 28px; cursor: pointer;" onclick="selectIcon('💰', this)">💰</button>
+                    <button type="button" class="icon-btn" data-icon="🚗" style="padding: 12px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 10px; font-size: 28px; cursor: pointer;" onclick="selectIcon('🚗', this)">🚗</button>
+                    <button type="button" class="icon-btn" data-icon="🚴" style="padding: 12px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 10px; font-size: 28px; cursor: pointer;" onclick="selectIcon('🚴', this)">🚴</button>
+                    <button type="button" class="icon-btn" data-icon="📷" style="padding: 12px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 10px; font-size: 28px; cursor: pointer;" onclick="selectIcon('📷', this)">📷</button>
+                    <button type="button" class="icon-btn" data-icon="💻" style="padding: 12px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 10px; font-size: 28px; cursor: pointer;" onclick="selectIcon('💻', this)">💻</button>
+                    <button type="button" class="icon-btn" data-icon="🎮" style="padding: 12px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 10px; font-size: 28px; cursor: pointer;" onclick="selectIcon('🎮', this)">🎮</button>
+                    <button type="button" class="icon-btn" data-icon="✈️" style="padding: 12px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 10px; font-size: 28px; cursor: pointer;" onclick="selectIcon('✈️', this)">✈️</button>
+                    <button type="button" class="icon-btn" data-icon="👨‍👩‍👧‍👦" style="padding: 12px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 10px; font-size: 28px; cursor: pointer;" onclick="selectIcon('👨‍👩‍👧‍👦', this)">👨‍👩‍👧‍👦</button>
+                    <button type="button" class="icon-btn" data-icon="🆘" style="padding: 12px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 10px; font-size: 28px; cursor: pointer;" onclick="selectIcon('🆘', this)">🆘</button>
+                    <button type="button" class="icon-btn" data-icon="📚" style="padding: 12px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 10px; font-size: 28px; cursor: pointer;" onclick="selectIcon('📚', this)">📚</button>
+                    <button type="button" class="icon-btn" data-icon="🏠" style="padding: 12px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 10px; font-size: 28px; cursor: pointer;" onclick="selectIcon('🏠', this)">🏠</button>
+                    <button type="button" class="icon-btn" data-icon="💍" style="padding: 12px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 10px; font-size: 28px; cursor: pointer;" onclick="selectIcon('💍', this)">💍</button>
+                </div>
+                <input type="hidden" id="g-icon" value="">
+            </div>
+            <div class="full">
+                <label for="g-tags" data-i18n="newGoal.tags">Tags (kommagetrennt, z.B. dringend, hobby)</label>
+                <input type="text" id="g-tags" data-i18n-placeholder="newGoal.tags" placeholder="z.B. priorität, sparen, später" style="padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; font-family: inherit; font-size: 14px; color: var(--ink); background: rgba(30, 41, 59, 0.7);">
+            </div>
+            <div class="full">
+                <label for="g-notes" data-i18n="newGoal.notes">Notizen</label>
+                <textarea id="g-notes" data-i18n-placeholder="newGoal.notes" placeholder="Notizen zu diesem Ziel..." style="padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; font-family: inherit; font-size: 14px; color: var(--ink); background: rgba(30, 41, 59, 0.7); resize: vertical; min-height: 80px;"></textarea>
+            </div>
+            <div class="full">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px;">
+                    <label for="g-account" data-i18n="newGoal.selectAccount" style="white-space: nowrap;">Konto für dieses Ziel</label>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <select id="g-account-select" style="flex: 1; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; font-family: inherit; font-size: 14px; color: var(--ink); background: rgba(30, 41, 59, 0.7);">
+                        <option value="" data-i18n="newGoal.newAccount">Neues Konto erstellen</option>
+                    </select>
+                    <input type="text" id="g-account-custom" data-i18n-placeholder="newGoal.newAccount" placeholder="Oder neues Konto" style="flex: 1; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; font-family: inherit; font-size: 14px; color: var(--ink); background: rgba(30, 41, 59, 0.7);">
+                </div>
+            </div>
+            <div class="full">
+                <button type="submit" class="primary" data-i18n="newGoal.save">Ziel hinzufügen</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ============ TAB 3: MY ACCOUNTS ============ -->
+    <div id="tab-my-accounts" class="tab-content hidden">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h2 style="margin: 0 0 0 0; flex: 1;" data-i18n="accounts.title">Meine Konten</h2>
+            <button type="button" class="nav-btn" style="flex: 0; gap: 4px; padding: 6px 12px; font-size: 12px; margin-left: 12px;" title="Konto hinzufügen" onclick="openAddAccountModal()">
+                <span style="font-size: 16px;">➕</span>
+            </button>
+        </div>
+        <table id="account-table">
+            <thead>
+            <tr>
+                <th style="text-align: center; font-size: 14px;">🏦</th>
+                <th style="text-align: center; font-size: 14px;">🎯</th>
+                <th style="text-align: right;" data-i18n="msg.saved">Gespart</th>
+                <th style="text-align: right;" data-i18n="msg.targetShort">Zielb.</th>
+                <th data-i18n="msg.progress">Fortschritt</th>
+                <th style="text-align: right;" data-i18n="msg.currentShort">Akt.</th>
+            </tr>
+            </thead>
+            <tbody id="account-list"></tbody>
+        </table>
+    </div>
+
+    <!-- Edit Modal -->
+    <div id="edit-modal" class="modal hidden">
+        <div class="modal-content" style="max-height: 80vh; overflow-y: auto;">
+            <h3 data-i18n="editGoal.title">Ziel bearbeiten</h3>
+            <form id="edit-form">
+                <div class="full">
+                    <label for="edit-name" data-i18n="editGoal.name">Name des Ziels</label>
+                    <input type="text" id="edit-name" required>
+                </div>
+                <div>
+                    <label for="edit-target" data-i18n="editGoal.target">Zielbetrag (CHF)</label>
+                    <input type="number" id="edit-target" min="1" required>
+                </div>
+                <div>
+                    <label for="edit-monthly" data-i18n="editGoal.monthly">Monatlich (CHF)</label>
+                    <input type="number" id="edit-monthly" min="0" required>
+                </div>
+                <div class="full">
+                    <label data-i18n="editGoal.targetDate">Zieldatum (optional)</label>
+                    <button type="button" id="edit-date-btn" class="date-picker-btn" data-i18n="editGoal.selectDate" onclick="openDatePicker('edit', 'target')" style="width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: rgba(30, 41, 59, 0.7); color: var(--ink); font-size: 12px; text-align: center; cursor: pointer;">
+                        Datum auswählen
+                    </button>
+                    <input type="hidden" id="edit-month">
+                    <input type="hidden" id="edit-year">
+                </div>
+                <div class="full">
+                    <label style="font-weight: 600; margin-bottom: 8px;" data-i18n="editGoal.startDate">Startdatum (ab wann einzahlen?)</label>
+                    <button type="button" id="edit-start-date-btn" class="date-picker-btn" data-i18n="editGoal.noStartDate" onclick="openDatePicker('edit', 'start')" style="width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: rgba(30, 41, 59, 0.7); color: var(--ink); font-size: 12px; text-align: center; cursor: pointer;">
+                        Keine Angabe (sofort beginnen)
+                    </button>
+                    <input type="hidden" id="edit-start-month">
+                    <input type="hidden" id="edit-start-year">
+                </div>
+                <div class="full">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px;">
+                        <label for="edit-category" data-i18n="editGoal.category" style="white-space: nowrap;">Kategorie</label>
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                        <select id="edit-category" style="flex: 1; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 12px; color: var(--ink); background: rgba(30, 41, 59, 0.7);">
+                            <option value="">-- Kategorie wählen --</option>
+                            <option value="steuern">Steuern</option>
+                            <option value="kamera">Kamera</option>
+                            <option value="pc">PC</option>
+                            <option value="velo">Velo</option>
+                            <option value="auto">Auto</option>
+                            <option value="ferien">Ferien</option>
+                        </select>
+                        <input type="text" id="edit-category-custom" data-i18n-placeholder="editGoal.customCategory" placeholder="Oder eigene" style="flex: 1; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 12px; color: var(--ink); background: rgba(30, 41, 59, 0.7);">
+                    </div>
+                </div>
+                <div class="full">
+                    <label for="edit-account-name-input" data-i18n="editGoal.accountName">Kontoname</label>
+                    <input type="text" id="edit-account-name-input" required>
+                </div>
+                <div class="full">
+                    <label style="margin-bottom: 8px;" data-i18n="editGoal.icon">Icon</label>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(40px, 1fr)); gap: 6px; margin-bottom: 12px;">
+                        <button type="button" class="icon-btn-edit" data-icon="💰" style="padding: 8px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 8px; font-size: 20px; cursor: pointer;" onclick="selectEditIcon('💰', this)">💰</button>
+                        <button type="button" class="icon-btn-edit" data-icon="🚗" style="padding: 8px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 8px; font-size: 20px; cursor: pointer;" onclick="selectEditIcon('🚗', this)">🚗</button>
+                        <button type="button" class="icon-btn-edit" data-icon="🚴" style="padding: 8px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 8px; font-size: 20px; cursor: pointer;" onclick="selectEditIcon('🚴', this)">🚴</button>
+                        <button type="button" class="icon-btn-edit" data-icon="📷" style="padding: 8px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 8px; font-size: 20px; cursor: pointer;" onclick="selectEditIcon('📷', this)">📷</button>
+                        <button type="button" class="icon-btn-edit" data-icon="💻" style="padding: 8px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 8px; font-size: 20px; cursor: pointer;" onclick="selectEditIcon('💻', this)">💻</button>
+                        <button type="button" class="icon-btn-edit" data-icon="🎮" style="padding: 8px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 8px; font-size: 20px; cursor: pointer;" onclick="selectEditIcon('🎮', this)">🎮</button>
+                        <button type="button" class="icon-btn-edit" data-icon="✈️" style="padding: 8px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 8px; font-size: 20px; cursor: pointer;" onclick="selectEditIcon('✈️', this)">✈️</button>
+                        <button type="button" class="icon-btn-edit" data-icon="👨‍👩‍👧‍👦" style="padding: 8px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 8px; font-size: 20px; cursor: pointer;" onclick="selectEditIcon('👨‍👩‍👧‍👦', this)">👨‍👩‍👧‍👦</button>
+                        <button type="button" class="icon-btn-edit" data-icon="🆘" style="padding: 8px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 8px; font-size: 20px; cursor: pointer;" onclick="selectEditIcon('🆘', this)">🆘</button>
+                        <button type="button" class="icon-btn-edit" data-icon="📚" style="padding: 8px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 8px; font-size: 20px; cursor: pointer;" onclick="selectEditIcon('📚', this)">📚</button>
+                        <button type="button" class="icon-btn-edit" data-icon="🏠" style="padding: 8px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 8px; font-size: 20px; cursor: pointer;" onclick="selectEditIcon('🏠', this)">🏠</button>
+                        <button type="button" class="icon-btn-edit" data-icon="💍" style="padding: 8px; border: 2px solid var(--border); background: rgba(30, 41, 59, 0.7); border-radius: 8px; font-size: 20px; cursor: pointer;" onclick="selectEditIcon('💍', this)">💍</button>
+                    </div>
+                    <input type="hidden" id="edit-icon" value="">
+                </div>
+                <div class="full">
+                    <label for="edit-tags" data-i18n="editGoal.tags">Tags (kommagetrennt)</label>
+                    <input type="text" id="edit-tags" placeholder="z.B. priorität, sparen, später" style="padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 12px; color: var(--ink); background: rgba(30, 41, 59, 0.7);">
+                </div>
+                <div class="full">
+                    <label for="edit-notes" data-i18n="editGoal.notes">Notizen</label>
+                    <textarea id="edit-notes" placeholder="Notizen zu diesem Ziel..." style="padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 12px; color: var(--ink); background: rgba(30, 41, 59, 0.7); resize: vertical; min-height: 60px;"></textarea>
+                </div>
+                <div class="full modal-actions">
+                    <button type="submit" class="primary" data-i18n="editGoal.save">Speichern</button>
+                    <button type="button" class="secondary" data-i18n="editGoal.cancel" onclick="closeEditModal()">Abbrechen</button>
+                </div>
+            </form>
+
+            <hr style="margin: 20px 0; border: none; border-top: 1px solid var(--border);">
+            <h4 style="margin-top: 0; font-size: 14px; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;" data-i18n="editGoal.transactions">Transaktionen</h4>
+            <div id="transactions-list" style="font-size: 12px;"></div>
+        </div>
+    </div>
+
+    <!-- Deposit Modal -->
+    <div id="deposit-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3><span data-i18n="deposit.title">Einzahlung für</span> <span id="deposit-goal-name"></span></h3>
+            <div id="deposit-buttons" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;"></div>
+            <form id="deposit-form">
+                <div class="full">
+                    <label for="deposit-amount" data-i18n="deposit.amount">Freibetrag (CHF)</label>
+                    <input type="number" id="deposit-amount" data-i18n-placeholder="deposit.amountPlaceholder" placeholder="Beliebiger Betrag" min="0" step="0.01" required>
+                </div>
+                <div class="full">
+                    <label for="deposit-comment" data-i18n="deposit.comment">Kommentar (optional)</label>
+                    <input type="text" id="deposit-comment" data-i18n-placeholder="deposit.commentPlaceholder" placeholder="z.B. Gehalt, Bonus, Geschenk..." style="padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 14px; color: var(--ink); background: rgba(30, 41, 59, 0.7);">
+                </div>
+                <div class="full modal-actions">
+                    <button type="submit" class="primary" data-i18n="deposit.save">Einzahlen</button>
+                    <button type="button" class="secondary" data-i18n="deposit.cancel" onclick="closeDepositModal()">Abbrechen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Account Modal -->
+    <div id="edit-account-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3 data-i18n="account.title">Konto bearbeiten</h3>
+            <form id="edit-account-form">
+                <div class="full">
+                    <label for="edit-account-name" data-i18n="account.name">Kontoname</label>
+                    <input type="text" id="edit-account-name" required>
+                </div>
+                <div class="full modal-actions">
+                    <button type="submit" class="primary" data-i18n="account.save">Speichern</button>
+                    <button type="button" class="secondary" data-i18n="account.cancel" onclick="closeEditAccountModal()">Abbrechen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add Account Modal -->
+    <div id="add-account-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3 data-i18n="addAccount.title">Konto hinzufügen</h3>
+            <form id="account-form">
+                <div class="full">
+                    <label for="a-name" data-i18n="addAccount.name">Name des Kontos</label>
+                    <input type="text" id="a-name" placeholder="z.B. Tagesgeldkonto" required>
+                </div>
+                <div class="full">
+                    <label for="a-goal" data-i18n="addAccount.goalSelect">Zugehöriges Ziel</label>
+                    <select id="a-goal" required>
+                        <option value="">-- Ziel auswählen --</option>
+                    </select>
+                </div>
+                <div class="full">
+                    <label for="a-amount" data-i18n="addAccount.name">Betrag für dieses Ziel (CHF)</label>
+                    <input type="number" id="a-amount" placeholder="1200" min="0" required>
+                </div>
+                <div class="full modal-actions">
+                    <button type="submit" class="primary" data-i18n="addAccount.save">Konto hinzufügen</button>
+                    <button type="button" class="secondary" data-i18n="addAccount.cancel" onclick="closeAddAccountModal()">Abbrechen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Date Picker Modal -->
+    <div id="date-picker-modal" class="modal hidden">
+        <div class="modal-content" style="max-width: 300px;">
+            <h3 data-i18n="datePicker.title">Datum auswählen</h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
+                <div style="text-align: center;">
+                    <label style="font-size: 11px; color: var(--accent); font-weight: 700; text-transform: uppercase;">Jahr</label>
+                    <div id="year-picker" class="date-picker-wheel" style="height: 200px; overflow-y: scroll; border: 1px solid var(--border); border-radius: 8px; background: rgba(30, 41, 59, 0.5); margin-top: 8px;"></div>
+                </div>
+                <div style="text-align: center;">
+                    <label style="font-size: 11px; color: var(--accent); font-weight: 700; text-transform: uppercase;">Monat</label>
+                    <div id="month-picker" class="date-picker-wheel" style="height: 200px; overflow-y: scroll; border: 1px solid var(--border); border-radius: 8px; background: rgba(30, 41, 59, 0.5); margin-top: 8px;"></div>
+                </div>
+            </div>
+            <div class="full modal-actions">
+                <button type="button" class="primary" data-i18n="datePicker.ok" onclick="confirmDatePicker()">OK</button>
+                <button type="button" class="secondary" data-i18n="datePicker.cancel" onclick="closeDatePicker()">Abbrechen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Forecast month edit modal -->
+    <div id="prognose-edit-modal" class="modal hidden" style="z-index: 1001;">
+        <div class="modal-content" style="min-width: 90%; max-width: 400px; padding: 20px;">
+            <h3 style="margin-top: 0;"><span data-i18n="prognose.edit">Betrag für</span> <span id="prognose-edit-month"></span> <span data-i18n="prognose.amount">anpassen</span></h3>
+            <div class="full">
+                <label for="prognose-edit-amount" style="font-weight: 600; display: block; margin-bottom: 8px;" data-i18n="deposit.amount">Einzahlung (CHF)</label>
+                <input type="number" id="prognose-edit-amount" min="0" step="0.01" placeholder="Betrag eingeben" style="width: 100%; padding: 16px 14px; border: 1px solid var(--border); border-radius: 10px; font-family: inherit; font-size: 16px; color: var(--ink); background: rgba(30, 41, 59, 0.7); box-sizing: border-box;">
+            </div>
+            <div class="full modal-actions" style="margin-top: 20px; display: flex; gap: 10px;">
+                <button type="button" class="primary" style="flex: 1;" data-i18n="prognose.save" onclick="savePrognoseEdit()">Speichern</button>
+                <button type="button" class="secondary" style="flex: 1;" data-i18n="prognose.close" onclick="closePrognoseEditModal()">Abbrechen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Forecast modal -->
+    <div id="prognose-modal" class="modal hidden">
+        <div class="modal-content" style="max-height: 80vh; overflow-y: auto;">
+            <h3><span data-i18n="prognose.title">Prognose für</span> <span id="prognose-goal-name"></span></h3>
+            <div style="display: flex; gap: 16px; margin-bottom: 20px; align-items: flex-end; flex-wrap: wrap;">
+                <div>
+                    <label style="font-size: 11px; color: var(--accent); font-weight: 700;" data-i18n="newGoal.target">Ziel</label>
+                    <div style="font-size: 14px; font-weight: 600; color: var(--ink);" id="prognose-target-display"></div>
+                </div>
+                <div>
+                    <label style="font-size: 11px; color: var(--accent); font-weight: 700;">Aktuell gespart</label>
+                    <div style="font-size: 14px; font-weight: 600; color: var(--accent);" id="prognose-saved-display"></div>
+                </div>
+                <div style="margin-left: auto; font-size: 11px; color: var(--muted);" data-i18n="prognose.hint">💡 Klick auf einen Monat um den Betrag anzupassen</div>
+            </div>
+            <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+                <button type="button" class="primary" style="flex: 1; padding: 8px 12px; font-size: 12px;" data-i18n="prognose.save" onclick="savePrognose()">💾 Prognose speichern</button>
+                <button type="button" class="secondary" style="flex: 1; padding: 8px 12px; font-size: 12px;" data-i18n="prognose.reset" onclick="resetPrognose()">🔄 Zurücksetzen</button>
+            </div>
+            <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                <thead>
+                    <tr style="border-bottom: 1px solid var(--border);">
+                        <th style="text-align: left; padding: 8px;" data-i18n="prognose.month">Monat</th>
+                        <th style="text-align: right; padding: 8px;" data-i18n="msg.planned">Geplant</th>
+                        <th style="text-align: right; padding: 8px;" data-i18n="msg.current">Aktuell</th>
+                        <th style="text-align: right; padding: 8px;" data-i18n="msg.progress">Fortschritt</th>
+                    </tr>
+                </thead>
+                <tbody id="prognose-table"></tbody>
+            </table>
+            <div class="full modal-actions" style="margin-top: 20px;">
+                <button type="button" class="secondary" data-i18n="prognose.close" onclick="closePrognoseModal()">Schließen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Transaction Edit Modal -->
+    <div id="trans-edit-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3 data-i18n="transEdit.title">Transaktion bearbeiten</h3>
+            <form onsubmit="event.preventDefault(); saveTransactionEdit();">
+                <div class="full">
+                    <label for="trans-edit-date" data-i18n="transEdit.date">Datum</label>
+                    <input type="date" id="trans-edit-date" required>
+                </div>
+                <div class="full">
+                    <label for="trans-edit-amount" data-i18n="transEdit.amount">Betrag (CHF)</label>
+                    <input type="number" id="trans-edit-amount" min="0.01" step="0.01" required>
+                </div>
+                <div class="full modal-actions">
+                    <button type="submit" class="primary" data-i18n="transEdit.save">Speichern</button>
+                    <button type="button" class="secondary" data-i18n="transEdit.cancel" onclick="closeTransactionEditModal()">Abbrechen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ============ DASHBOARD TAB ============ -->
+    <div id="tab-dashboard" class="tab-content hidden">
+        <h2 data-i18n="dashboard.title">Dashboard</h2>
+        <div id="dashboard-content" style="display: flex; flex-direction: column; gap: 20px;"></div>
+    </div>
+
+    <!-- ============ SETTINGS TAB ============ -->
+    <div id="tab-settings" class="tab-content hidden">
+        <h2 data-i18n="settings.title">Einstellungen</h2>
+
+        <div style="background: rgba(14, 165, 233, 0.08); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 20px;">
+            <h3 style="margin: 0 0 8px 0; font-size: 14px; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;" data-i18n="settings.backup">Sicherung & Wiederherstellung</h3>
+            <p style="font-size: 11px; color: var(--muted); margin: 0 0 10px 0;" data-i18n="settings.backupDesc">Exportiere deine Ziele und Konten als Backup oder importiere sie auf einem anderen Gerät</p>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+                <button type="button" class="primary" style="padding: 8px 12px; font-size: 11px; margin: 0; width: 100%;" data-i18n="settings.export" onclick="exportData()">📥 Exportieren</button>
+                <input type="file" id="import-file" accept=".json" style="display: none;" onchange="importData(event)">
+                <button type="button" class="primary" style="padding: 8px 12px; font-size: 11px; margin: 0; width: 100%;" data-i18n="settings.import" onclick="document.getElementById('import-file').click()">📤 Importieren</button>
+            </div>
+        </div>
+
+        <div style="background: rgba(14, 165, 233, 0.08); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 20px;">
+            <h3 style="margin-top: 0; font-size: 14px; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;" data-i18n="settings.colorScheme">Farbschema</h3>
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
+                <button type="button" class="color-btn" data-color="blue" onclick="setColor('blue')" style="background: linear-gradient(135deg, #0EA5E9 0%, #06B6D4 100%); color: white; padding: 10px; border-radius: 8px; border: 2px solid transparent; font-weight: 700; cursor: pointer;">
+                    Blau
+                </button>
+                <button type="button" class="color-btn" data-color="pink" onclick="setColor('pink')" style="background: linear-gradient(135deg, #EC4899 0%, #BE123C 100%); color: white; padding: 10px; border-radius: 8px; border: 2px solid transparent; font-weight: 700; cursor: pointer;">
+                    Rosa
+                </button>
+                <button type="button" class="color-btn" data-color="green" onclick="setColor('green')" style="background: linear-gradient(135deg, #10B981 0%, #059669 100%); color: white; padding: 10px; border-radius: 8px; border: 2px solid transparent; font-weight: 700; cursor: pointer;">
+                    Grün
+                </button>
+                <button type="button" class="color-btn" data-color="orange" onclick="setColor('orange')" style="background: linear-gradient(135deg, #F97316 0%, #EA580C 100%); color: white; padding: 10px; border-radius: 8px; border: 2px solid transparent; font-weight: 700; cursor: pointer;">
+                    Orange
+                </button>
+            </div>
+        </div>
+
+        <div style="background: rgba(14, 165, 233, 0.08); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 20px;">
+            <h3 style="margin-top: 0; font-size: 14px; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">Design</h3>
+            <div style="display: flex; gap: 10px;">
+                <button type="button" class="theme-btn" data-theme="dark" onclick="setTheme('dark')" style="flex: 1; padding: 10px; border-radius: 8px; border: 2px solid var(--border); background: #1E293B; color: #F1F5F9; font-weight: 700; cursor: pointer;">
+                    🌙 Dunkel
+                </button>
+                <button type="button" class="theme-btn" data-theme="light" onclick="setTheme('light')" style="flex: 1; padding: 10px; border-radius: 8px; border: 2px solid var(--border); background: #F1F5F9; color: #0F172A; font-weight: 700; cursor: pointer;">
+                    ☀️ Hell
+                </button>
+            </div>
+        </div>
+
+        <div style="background: rgba(14, 165, 233, 0.08); border: 1px solid var(--border); border-radius: 10px; padding: 16px;">
+            <h3 style="margin-top: 0; font-size: 14px; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;" data-i18n="settings.language">Sprache</h3>
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+                <button type="button" class="lang-btn" data-lang="de" onclick="setLanguage('de')" style="padding: 10px; border-radius: 8px; border: 2px solid var(--accent); background: var(--surface); color: var(--ink); font-weight: 700; cursor: pointer; font-size: 12px;">
+                    🇩🇪 Deutsch
+                </button>
+                <button type="button" class="lang-btn" data-lang="en" onclick="setLanguage('en')" style="padding: 10px; border-radius: 8px; border: 2px solid var(--border); background: var(--surface); color: var(--ink); font-weight: 700; cursor: pointer; font-size: 12px;">
+                    🇬🇧 English
+                </button>
+                <button type="button" class="lang-btn" data-lang="fr" onclick="setLanguage('fr')" style="padding: 10px; border-radius: 8px; border: 2px solid var(--border); background: var(--surface); color: var(--ink); font-weight: 700; cursor: pointer; font-size: 12px;">
+                    🇫🇷 Français
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ BOTTOM NAVIGATION ============ -->
+    <div class="bottom-nav">
+        <button class="nav-btn active" data-tab="my-goals">
+            <div class="nav-icon">📊</div>
+            <div class="nav-label">Meine Ziele</div>
+        </button>
+        <button class="nav-btn" data-tab="new-goal">
+            <div class="nav-icon">➕</div>
+            <div class="nav-label">Neues Ziel</div>
+        </button>
+        <button class="nav-btn" data-tab="my-accounts">
+            <div class="nav-icon">🏦</div>
+            <div class="nav-label">Konten</div>
+        </button>
+        <button class="nav-btn" data-tab="dashboard">
+            <div class="nav-icon">📈</div>
+            <div class="nav-label">Dashboard</div>
+        </button>
+        <button class="nav-btn" data-tab="settings">
+            <div class="nav-icon">⚙️</div>
+            <div class="nav-label">Einstellungen</div>
+        </button>
+    </div>
+
+</div>
+
+<!-- Own script. "defer" makes sure the script only runs
+     once the HTML has been fully parsed. -->
+<script src="index.js" defer></script>
+</body>
+</html>

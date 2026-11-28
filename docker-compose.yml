@@ -1,0 +1,11 @@
+services:
+  finanzplaner:
+    build: .
+    ports:
+      - "3000:80"
+    container_name: finanzplaner
+    volumes:
+      - finanzplaner_data:/data
+
+volumes:
+  finanzplaner_data:

@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# IDE / OS files
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local Claude Code settings
+.claude/
+
+# Local data and secrets
+data/
+*.log
+.env
+.env.*
