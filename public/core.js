@@ -42,9 +42,9 @@ const PALETTE = {
 const PALETTE_ORDER = ["blue", "orange", "aqua", "yellow", "magenta", "violet"];
 
 /* Category ids (labels come from the translations) and their colour keys */
-const CATEGORIES = ["auto", "ferien", "hobby", "pflicht", "sicherheit", "wohnen", "sonstiges"];
+const CATEGORIES = ["auto", "ferien", "hobby", "pflicht", "sicherheit", "steuern", "wohnen", "sonstiges"];
 const CATEGORY_COLORS = {
-    auto: "blue", hobby: "orange", wohnen: "aqua", pflicht: "yellow", ferien: "magenta", sicherheit: "violet", sonstiges: "gray"
+    auto: "blue", hobby: "orange", wohnen: "aqua", pflicht: "yellow", steuern: "yellow", ferien: "magenta", sicherheit: "violet", sonstiges: "gray"
 };
 
 function isDarkTheme() {
@@ -269,8 +269,13 @@ function categoryColorKey(category) {
     return PALETTE_ORDER[hash % PALETTE_ORDER.length];
 }
 
+/* Colour key of a goal: its own colour if chosen, otherwise the category colour */
+function goalColorKey(goal) {
+    return goal && PALETTE[goal.color] ? goal.color : categoryColorKey(goal && goal.category);
+}
+
 function goalColor(goal) {
-    return paletteColor(categoryColorKey(goal && goal.category));
+    return paletteColor(goalColorKey(goal));
 }
 
 /* All movements of a goal, newest first:

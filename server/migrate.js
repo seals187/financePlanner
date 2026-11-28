@@ -10,7 +10,7 @@
      version: 2,
      accounts:  [{ id, name, bank, ibanLast4, color }],
      goals:     [{ id, name, target, monthly, targetDate, startDate, accountId,
-                   category, tags, notes, icon, prognoseOverrides?, createdAt }],
+                   category, tags, notes, icon, color?, prognoseOverrides?, createdAt }],
      deposits:  [{ id, goalId, date, amount, comment, kind: "deposit" | "initial" }],
      transfers: [{ id, fromGoalId, toGoalId, date, amount, comment }]
    }
@@ -26,7 +26,7 @@ const EMOJI_TO_ICON = {
 };
 
 const CATEGORY_MAP = {
-    steuern: 'pflicht', kamera: 'hobby', pc: 'hobby', velo: 'hobby', auto: 'auto', ferien: 'ferien'
+    steuern: 'steuern', kamera: 'hobby', pc: 'hobby', velo: 'hobby', auto: 'auto', ferien: 'ferien'
 };
 
 const INITIAL_COMMENTS = ['startguthaben', 'initial balance', 'solde initial'];

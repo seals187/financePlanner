@@ -11,7 +11,7 @@ let goalFormState = null; // { goalId, step, values, errors, addingTag }
 
 function emptyGoalValues() {
     return {
-        name: "", icon: "target", target: "", initial: "", monthly: "", targetDate: "", startDate: "",
+        name: "", icon: "target", color: "", target: "", initial: "", monthly: "", targetDate: "", startDate: "",
         accountId: accounts.length ? accounts[0].id : null, category: "", tags: [], notes: ""
     };
 }
@@ -20,7 +20,7 @@ function emptyGoalValues() {
 function startGoalForm(goalId) {
     const goal = goalById(goalId);
     const values = goal ? {
-        name: goal.name, icon: goal.icon || "target", target: goal.target || "", initial: "",
+        name: goal.name, icon: goal.icon || "target", color: goal.color || "", target: goal.target || "", initial: "",
         monthly: goal.monthly || "", targetDate: goal.targetDate || "",
         startDate: goal.startDate || "",
         accountId: goal.accountId, category: goal.category || "", tags: [...(goal.tags || [])], notes: goal.notes || ""
@@ -74,6 +74,14 @@ function renderGoalForm() {
         '<button type="button" class="icon-choice' + (v.icon === name ? ' active' : '') + '" title="' + name + '" onclick="setGoalFormValue(\'icon\', \'' + name + '\', true)">' + icon(name, 18) + '</button>'
     ).join("");
 
+    // Own colour per goal; "automatic" uses the category colour
+    const colorChoices =
+        '<button type="button" class="chip' + (!v.color ? ' active' : '') + '" onclick="setGoalFormValue(\'color\', \'\', true)">' + t("form.colorAuto") + '</button>' +
+        [...PALETTE_ORDER, "gray"].map(key =>
+            '<button type="button" class="color-dot' + (v.color === key ? ' active' : '') + '" style="--dot:' + paletteColor(key) + '" ' +
+            'title="' + t("color." + key) + '" aria-label="' + t("color." + key) + '" onclick="setGoalFormValue(\'color\', \'' + key + '\', true)"></button>'
+        ).join("");
+
     const accountChips = accounts.map(a =>
         '<button type="button" class="chip' + (v.accountId === a.id ? ' active' : '') + '" onclick="setGoalFormValue(\'accountId\', ' + a.id + ', true)">' + escapeHtml(a.name) + '</button>'
     ).join("") + '<button type="button" class="chip chip-dashed" onclick="openAccountModal(null, { onSaved: id => setGoalFormValue(\'accountId\', id, true) })">' + icon("plus", 12) + ' ' + t("form.newAccount") + '</button>';
@@ -106,7 +114,7 @@ function renderGoalForm() {
             '<form class="panel gf-form" onsubmit="event.preventDefault(); submitGoalForm();" novalidate>' +
                 // Mobile step 2: summary of step 1
                 '<div class="gf-summary s2-only">' +
-                    '<span class="gicon" style="--gc:' + paletteColor(categoryColorKey(v.category)) + '">' + icon(v.icon, 20) + '</span>' +
+                    '<span class="gicon" style="--gc:' + paletteColor(goalColorKey(v)) + '">' + icon(v.icon, 20) + '</span>' +
                     '<div><strong>' + escapeHtml(v.name || "–") + '</strong><span id="gf-summary-line"></span></div>' +
                     '<button type="button" class="tool-btn" onclick="setGoalFormStep(1)" title="' + t("goal.edit") + '">' + icon("pencil", 15) + '</button>' +
                 '</div>' +
@@ -114,6 +122,7 @@ function renderGoalForm() {
                     '<div class="field"><label for="gf-name">' + t("form.name") + '</label>' +
                     '<input type="text" id="gf-name" class="input-lg" maxlength="60" value="' + escapeHtml(v.name) + '" placeholder="' + t("form.namePlaceholder") + '" oninput="setGoalFormValue(\'name\', this.value)">' + err("name") + '</div>' +
                     '<div class="field"><label>' + t("form.icon") + '</label><div class="icon-choices">' + icons + '</div></div>' +
+                    '<div class="field"><label>' + t("form.color") + '</label><div class="color-dots gf-colors">' + colorChoices + '</div></div>' +
                     '<div class="field-row">' + numberField("target", t("form.target")) +
                         (editing ? '' : '<div class="lg-only-block">' + numberField("initial", t("form.initial"), t("form.initialHint")) + '</div>') + '</div>' +
                     '<div class="field-row">' + numberField("monthly", t("form.monthly")) +
@@ -262,7 +271,7 @@ function renderGoalFormPlan(d) {
 
     return '<div class="gf-plan-head"><h4>' + t("form.planTitle") + '</h4><span class="live-badge">Live</span></div>' +
         '<div class="gf-plan-axis">' + ticks + '</div>' +
-        rows + row(v.name || t("form.newGoal"), paletteColor(categoryColorKey(v.category)), draftGeo, draftPct, true, v.icon);
+        rows + row(v.name || t("form.newGoal"), paletteColor(goalColorKey(v)), draftGeo, draftPct, true, v.icon);
 }
 
 /* Result box: expected date and checks */
@@ -330,6 +339,7 @@ function submitGoalForm() {
     const fields = {
         name: v.name.trim(),
         icon: v.icon,
+        color: v.color || null,
         target: Number(v.target),
         monthly: d.monthly,
         targetDate: v.targetDate || null,

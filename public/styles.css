@@ -3822,3 +3822,48 @@ a.tool-btn { text-decoration: none; }
         padding: 14px 14px 4px;
     }
 }
+
+/* Goal form: colour choice ("automatic" chip + palette dots) */
+.gf-colors {
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+/* Remaining amount ("noch 1'500"): muted label, amount a bit brighter */
+.rest {
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.rest b {
+    color: var(--ink);
+    font-weight: 600;
+    opacity: 0.85;
+}
+
+.grow-amount .sep {
+    margin: 0 6px;
+    opacity: 0.6;
+}
+
+.mini-labels .last {
+    right: 0;
+    left: auto;
+    transform: none;
+}
+
+/* The remaining amount inside the absolutely positioned card labels flows normally */
+.mini-labels .rest {
+    position: static;
+    transform: none;
+}
+
+/* "67% · noch 1'500" and "40 % von … · noch …" stay on one line */
+.tl-pct {
+    white-space: nowrap;
+}
+
+.side-total-sub {
+    font-size: 11px;
+    white-space: nowrap;
+}

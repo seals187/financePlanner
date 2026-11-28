@@ -58,7 +58,7 @@ const GOAL_ICON_MAP = {
 /* Fallback icon per category when a goal has no icon */
 const CATEGORY_ICON_MAP = {
     auto: "car", ferien: "plane", hobby: "gamepad", pflicht: "file", sicherheit: "shield", wohnen: "home",
-    steuern: "file", kamera: "camera", pc: "monitor", velo: "bike"
+    steuern: "coins", kamera: "camera", pc: "monitor", velo: "bike"
 };
 
 /* Icons offered when creating a goal */

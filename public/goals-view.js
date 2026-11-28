@@ -94,6 +94,16 @@ function goalPercent(goal) {
     return goal.target > 0 ? Math.min((saved / goal.target) * 100, 100) : 0;
 }
 
+/* Amount still missing to the target (0 when reached) */
+function goalRest(goal) {
+    return Math.max((goal.target || 0) - savedForGoal(goal.id), 0);
+}
+
+/* "noch 1'500": muted label, amount slightly emphasised */
+function restHtml(amount) {
+    return '<span class="rest">' + tf("rest.label", { amount: '<b>' + plainNumber(amount) + '</b>' }) + '</span>';
+}
+
 /* Colour used for bars etc.: reached goals are green */
 function goalDisplayColor(goal) {
     return isReached(goal) ? "var(--success)" : goalColor(goal);
@@ -264,14 +274,16 @@ function renderTotals() {
     const totalSaved = goals.reduce((sum, g) => sum + savedForGoal(g.id), 0);
     const totalTarget = goals.reduce((sum, g) => sum + (g.target || 0), 0);
     const pct = totalTarget > 0 ? Math.min((totalSaved / totalTarget) * 100, 100) : 0;
+    const totalRest = goals.reduce((sum, g) => sum + goalRest(g), 0);
 
-    const side = document.getElementById("side-total");
+    const side =document.getElementById("side-total");
     if (side) {
         side.innerHTML =
             '<div class="side-total-label">' + t("detail.total") + '</div>' +
             '<div class="side-total-value">' + money(totalSaved) + '</div>' +
             '<div class="bar"><span style="width:' + pct + '%"></span></div>' +
-            '<div class="side-total-sub">' + tf("detail.totalOf", { pct: Math.round(pct), amount: plainNumber(totalTarget) }) + '</div>';
+            '<div class="side-total-sub">' + tf("detail.totalOf", { pct: Math.round(pct), amount: plainNumber(totalTarget) }) +
+                (totalRest > 0 ? ' · ' + restHtml(totalRest) : '') + '</div>';
     }
 
     const headRing = document.getElementById("head-ring");
@@ -323,7 +335,7 @@ function renderTimeline(list) {
             '" style="--gc:' + goalDisplayColor(goal) + '" onclick="selectGoal(' + goal.id + ')">' +
                 '<div class="tl-label">' +
                     '<span class="gicon">' + goalIconSvg(goal, 16) + '</span>' +
-                    '<div class="tl-label-text"><div class="tl-name">' + escapeHtml(goal.name) + '</div><div class="tl-pct">' + (bar.reached ? t("detail.reached") : Math.round(pct) + '%') + '</div></div>' +
+                    '<div class="tl-label-text"><div class="tl-name">' + escapeHtml(goal.name) + '</div><div class="tl-pct">' + (bar.reached ? t("detail.reached") : Math.round(pct) + '% · ' + restHtml(goalRest(goal))) + '</div></div>' +
                 '</div>' +
                 '<div class="tl-track">' +
                     '<div class="tl-bar' + (bar.marker === null ? ' open-ended' : '') + '" style="left:' + bar.left + '%;width:' + bar.width + '%">' +
@@ -361,7 +373,8 @@ function renderGoalCards(list) {
     let yearLabels = "";
     for (let y = from.getFullYear() + 1; y <= range.end.getFullYear(); y++) {
         const left = positionIn(range, new Date(y, 0, 1), from);
-        if (left > 14 && left < 96) yearLabels += '<span style="left:' + left + '%">' + y + '</span>';
+        // Keep the right end free for the remaining amount
+        if (left > 14 && left < 74) yearLabels += '<span style="left:' + left + '%">' + y + '</span>';
     }
 
     return '<div class="gcards">' + list.map(goal => {
@@ -383,7 +396,8 @@ function renderGoalCards(list) {
             '</div>' +
             (reached
                 ? '<div class="mini-labels"><span class="first">' + money(savedForGoal(goal.id)) + '</span></div>'
-                : '<div class="mini-labels"><span class="first">' + t("tl.today") + '</span>' + yearLabels + '</div>') +
+                : '<div class="mini-labels"><span class="first">' + t("tl.today") + '</span>' + yearLabels +
+                    '<span class="last">' + restHtml(goalRest(goal)) + '</span></div>') +
             (open ? '<div class="gcard-body" onclick="event.stopPropagation()">' + renderGoalBody(goal, true) + '</div>' : '') +
         '</div>';
     }).join("") + '</div>';
@@ -398,7 +412,7 @@ function renderGoalRows(list) {
         return '<div class="grow' + (goal.id === selectedGoalId ? ' selected' : '') + (reached ? ' reached' : '') + '" style="--gc:' + goalDisplayColor(goal) + '" onclick="selectGoal(' + goal.id + ')">' +
             '<span class="gicon">' + goalIconSvg(goal, 16) + '</span>' +
             '<div class="grow-main">' +
-                '<div class="grow-top"><span class="grow-name">' + escapeHtml(goal.name) + '</span><span class="grow-amount">' + plainNumber(saved) + ' / ' + money(goal.target) + '</span></div>' +
+                '<div class="grow-top"><span class="grow-name">' + escapeHtml(goal.name) + '</span><span class="grow-amount">' + (reached ? '' : restHtml(goalRest(goal)) + '<span class="sep">·</span>') + plainNumber(saved) + ' / ' + money(goal.target) + '</span></div>' +
                 '<div class="bar"><span style="width:' + pct + '%"></span></div>' +
             '</div>' +
             '<div class="grow-side"><div class="grow-pct">' + (reached ? icon("check", 16) : Math.round(pct) + '%') + '</div><div class="grow-sub">' + goalSubtitle(goal) + '</div></div>' +
@@ -427,7 +441,7 @@ function renderDetailPanel(goal) {
         (sub ? '<div class="detail-sub">' + sub + '</div>' : '') +
         '<div class="detail-hero">' +
             progressRing(pct, 84, 8) +
-            '<div><div class="detail-amount">' + money(saved) + '</div><div class="detail-of">' + tf("detail.of", { amount: plainNumber(goal.target) }) + '</div></div>' +
+            '<div><div class="detail-amount">' + money(saved) + '</div><div class="detail-of">' + tf("detail.of", { amount: plainNumber(goal.target) }) + (goalRest(goal) > 0 ? ' · ' + restHtml(goalRest(goal)) : '') + '</div></div>' +
         '</div>' +
         renderGoalBody(goal, false) +
     '</div>';
@@ -464,7 +478,7 @@ function renderGoalBody(goal, mobile) {
 
     let html = "";
     if (mobile) {
-        html += '<div class="gcard-amount"><strong>' + money(saved) + '</strong><span>' + tf("detail.of", { amount: plainNumber(goal.target) }) + '</span></div>';
+        html += '<div class="gcard-amount"><strong>' + money(saved) + '</strong><span>' + tf("detail.of", { amount: plainNumber(goal.target) }) + (goalRest(goal) > 0 ? ' · ' + restHtml(goalRest(goal)) : '') + '</span></div>';
     }
     html +=
         '<div class="stat-grid">' +
