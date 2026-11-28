@@ -4,7 +4,7 @@
    are relative to "today", so the data never goes stale.
 
    Usage:
-     node seed.js            -> writes to $DATA_DIR/finanzplaner.json
+     node seed.js            -> writes to $DATA_DIR/financeplanner.json
      require('./seed')       -> { buildSeedData, writeSeedData }
    ========================================================= */
 const fs = require('fs');
@@ -133,7 +133,7 @@ module.exports = { buildSeedData, writeSeedData };
 
 // Run directly: `node seed.js` resets the data file to the sample data
 if (require.main === module) {
-    const file = path.join(process.env.DATA_DIR || '/data', 'finanzplaner.json');
+    const file = path.join(process.env.DATA_DIR || '/data', 'financeplanner.json');
     writeSeedData(file);
     console.log(`Sample data written to ${file}`);
 }

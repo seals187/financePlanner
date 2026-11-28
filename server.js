@@ -1,5 +1,5 @@
 /* =========================================================
-   finanzPlanner server
+   financePlanner server
    - serves the frontend from ./public (login required)
    - stores the household data as JSON in DATA_DIR
    - creates daily backups

@@ -44,14 +44,14 @@ All options are documented in [`.env.example`](.env.example).
 
 | Service             | URL                   | Data                                   |
 |---------------------|-----------------------|----------------------------------------|
-| `finanzplaner`      | http://localhost:3000 | your real data (volume `finanzplaner_data`) |
-| `finanzplaner-test` | http://localhost:3001 | sample data (volume `finanzplaner_test_data`), login `admin` / `admin1234` (see `.env.test`) |
+| `financeplanner`      | http://localhost:3000 | your real data (volume `financeplanner_data`) |
+| `financeplanner-test` | http://localhost:3001 | sample data (volume `financeplanner_test_data`), login `admin` / `admin1234` (see `.env.test`) |
 
 The test instance mounts the project folder, so changes in `public/` are
 visible after a browser reload. Restart it after changing server code:
 
 ```bash
-docker compose restart finanzplaner-test
+docker compose restart financeplanner-test
 ```
 
 ### Sample data
@@ -60,7 +60,7 @@ The test instance fills itself with sample data on its first start. To
 reset it to fresh sample data at any time:
 
 ```bash
-docker compose exec finanzplaner-test npm run seed
+docker compose exec financeplanner-test npm run seed
 ```
 
 The sample data covers three accounts, a reached goal, an active goal with a
@@ -70,7 +70,7 @@ and a goal without any deposits. All dates are relative to today.
 
 ### Data, backups and upgrades
 
-- Data lives in `DATA_DIR`: `finanzplaner.json` (household), `users.json`
+- Data lives in `DATA_DIR`: `financeplanner.json` (household), `users.json`
   (users, password hashes, settings) and `backups/`.
 - A backup is created daily at `BACKUP_HOUR`; the last `BACKUP_KEEP` are kept.
 - Data of version 1 is converted to version 2 automatically on start; a

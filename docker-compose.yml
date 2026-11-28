@@ -1,27 +1,30 @@
+# Fixed project name, so containers and volumes are always named "financeplanner..."
+name: financeplanner
+
 services:
   # Real instance with your data (http://localhost:3000).
   # Needs a .env file: cp .env.example .env and fill in the values.
-  finanzplaner:
+  financeplanner:
     build: .
     ports:
       - "3000:80"
-    container_name: finanzplaner
+    container_name: financeplanner
     env_file: .env
     environment:
       DATA_DIR: /data
       PORT: "80"
     volumes:
-      - finanzplaner_data:/data
+      - financeplanner_data:/data
     restart: unless-stopped
 
   # Test instance with sample data (http://localhost:3001, login admin / admin1234).
   # The project folder is mounted, so frontend changes are visible
   # after a browser reload. Restart the container after changing server code.
-  finanzplaner-test:
+  financeplanner-test:
     build: .
     ports:
       - "3001:80"
-    container_name: finanzplaner-test
+    container_name: financeplanner-test
     env_file: .env.test
     environment:
       DATA_DIR: /data
@@ -30,8 +33,8 @@ services:
     volumes:
       - ./:/app
       - /app/node_modules
-      - finanzplaner_test_data:/data
+      - financeplanner_test_data:/data
 
 volumes:
-  finanzplaner_data:
-  finanzplaner_test_data:
+  financeplanner_data:
+  financeplanner_test_data:

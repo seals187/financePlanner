@@ -164,7 +164,7 @@ Object.assign(translations.de, {
     "dash.noMilestones": "Alle Ziele sind erreicht.",
 
     "set.appearance": "Darstellung",
-    "set.appearanceSub": "So sieht dein finanzPlanner aus. Änderungen gelten sofort.",
+    "set.appearanceSub": "So sieht dein financePlanner aus. Änderungen gelten sofort.",
     "set.language": "Sprache & Format",
     "set.languageSub": "Sprache der App und Darstellung von Beträgen.",
     "set.backup": "Sicherung",
@@ -408,7 +408,7 @@ Object.assign(translations.en, {
     "dash.noMilestones": "All goals are reached.",
 
     "set.appearance": "Appearance",
-    "set.appearanceSub": "How your finanzPlanner looks. Changes apply immediately.",
+    "set.appearanceSub": "How your financePlanner looks. Changes apply immediately.",
     "set.language": "Language & format",
     "set.languageSub": "App language and how amounts are shown.",
     "set.backup": "Backup",
@@ -652,7 +652,7 @@ Object.assign(translations.fr, {
     "dash.noMilestones": "Tous les objectifs sont atteints.",
 
     "set.appearance": "Apparence",
-    "set.appearanceSub": "L'apparence de ton finanzPlanner. Les changements s'appliquent tout de suite.",
+    "set.appearanceSub": "L'apparence de ton financePlanner. Les changements s'appliquent tout de suite.",
     "set.language": "Langue & format",
     "set.languageSub": "Langue de l'app et affichage des montants.",
     "set.backup": "Sauvegarde",

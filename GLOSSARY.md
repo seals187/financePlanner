@@ -1,4 +1,4 @@
-# Finanzplaner
+# financePlanner
 
 Persönliche Sparplanung eines Haushalts: Geld wird auf Ziele angespart, die auf realen Konten liegen, und der Fortschritt wird verfolgt.
 

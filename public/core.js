@@ -13,7 +13,7 @@ let goals = [];
 let deposits = [];
 let transfers = [];
 
-let appConfig = { appName: "finanzPlanner", version: "", currency: "CHF", defaults: {} };
+let appConfig = { appName: "financePlanner", version: "", currency: "CHF", defaults: {} };
 let settings = {};
 let currentLanguage = "de";
 let goalViewMode = "timeline"; // timeline | cards | list (desktop only, mobile always shows cards)

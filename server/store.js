@@ -1,14 +1,22 @@
 /* =========================================================
    DATA STORE
-   The household data lives in DATA_DIR/finanzplaner.json.
+   The household data lives in DATA_DIR/financeplanner.json.
    Older data versions are migrated on load (after a backup).
    ========================================================= */
+const fs = require('fs');
 const path = require('path');
 const { config } = require('./config');
 const { writeJsonAtomic, readJson } = require('./files');
 const { migrate } = require('./migrate');
 
-const DATA_FILE = path.join(config.dataDir, 'finanzplaner.json');
+const DATA_FILE = path.join(config.dataDir, 'financeplanner.json');
+
+// Installations before the rename used "finanzplaner.json"; take it over once
+const LEGACY_DATA_FILE = path.join(config.dataDir, 'finanzplaner.json');
+if (!fs.existsSync(DATA_FILE) && fs.existsSync(LEGACY_DATA_FILE)) {
+    fs.renameSync(LEGACY_DATA_FILE, DATA_FILE);
+    console.log('Renamed finanzplaner.json to financeplanner.json.');
+}
 
 function loadData() {
     const raw = readJson(DATA_FILE, null);

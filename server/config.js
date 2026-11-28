@@ -55,7 +55,7 @@ const pkg = require('../package.json');
 const config = {
     port: int('PORT', 80, 1, 65535),
     dataDir: str('DATA_DIR', '/data'),
-    appName: str('APP_NAME', 'finanzPlanner'),
+    appName: str('APP_NAME', 'financePlanner'),
     version: pkg.version,
 
     adminUser: str('ADMIN_USER', ''),
