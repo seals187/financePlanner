@@ -41,14 +41,11 @@ function forecastDate(goal) {
 }
 
 /* Monthly rate needed to reach the target by the target month, counted the
-   same way as forecastDate() so both numbers agree.
+   same way as forecastDate() so both numbers agree (incl. forecast overrides).
    Returns { amount } or { overdue: true } or null (no target date / reached). */
 function neededMonthly(goal, saved = savedForGoal(goal.id)) {
     if (!goal.targetDate || saved >= goal.target) return null;
-    const start = monthStart(isGoalInFuture(goal) ? parseIso(goal.startDate) : new Date());
-    const months = monthsBetween(start, monthStart(parseIso(goal.targetDate)));
-    if (months <= 0) return { overdue: true };
-    return { amount: Math.ceil((goal.target - saved) / months) };
+    return neededRate(goal.target - saved, planStart(goal), parseIso(goal.targetDate), goal.prognoseOverrides || {});
 }
 
 function targetDateOf(goal) {

@@ -204,6 +204,27 @@ function plannedAmount(goal, date) {
     return override > 0 ? override : (goal.monthly || 0);
 }
 
+/* Monthly rate needed to save `rest` from the start month until (not incl.)
+   the target month. Months with a forecast override (e.g. a 13th salary)
+   pay that amount instead of the rate, so only the other months share the
+   rest. Returns { amount } or { overdue: true } when the target month is
+   not after the start month. */
+function neededRate(rest, start, targetDate, overrides = {}) {
+    const months = monthsBetween(start, monthStart(targetDate));
+    if (months <= 0) return { overdue: true };
+    let fixed = 0;
+    let free = 0;
+    for (let m = 0; m < months; m++) {
+        const override = overrides[monthKey(addMonths(start, m))];
+        if (override > 0) fixed += override;
+        else free++;
+    }
+    const left = rest - fixed;
+    if (left <= 0) return { amount: 0 };
+    // Every month has an override and they are not enough: the gap is still open
+    return { amount: Math.ceil(free > 0 ? left / free : left) };
+}
+
 /* Older versions keyed overrides by month number counted from the current
    month ("1" = this month), so they shifted every month. Pin them to
    calendar months, counted from today as the best guess. */

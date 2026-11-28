@@ -44,17 +44,29 @@ function goalDraft() {
     const startMonth = monthStart(start && start > new Date() ? start : new Date());
     const targetDate = v.targetDate ? parseIso(v.targetDate) : null;
 
+    // Forecast overrides of the goal being edited (e.g. a 13th salary) count too
+    const existing = goalById(goalFormState.goalId);
+    const overrides = (existing && existing.prognoseOverrides) || {};
+
     let needed = null;
     if (targetDate && target > initial) {
-        const months = monthsBetween(startMonth, monthStart(targetDate));
-        needed = months > 0 ? Math.ceil((target - initial) / months) : -1; // -1 = date too early
+        const rate = neededRate(target - initial, startMonth, targetDate, overrides);
+        needed = rate.overdue ? -1 : rate.amount; // -1 = date too early
     }
     const typedMonthly = Number(v.monthly) || 0;
     const monthly = typedMonthly > 0 ? typedMonthly : (needed > 0 ? needed : 0);
 
     let forecast = null;
-    if (target > initial && monthly > 0) forecast = addMonths(startMonth, Math.ceil((target - initial) / monthly));
-    else if (target > 0 && initial >= target) forecast = new Date();
+    if (target > initial && monthly > 0) {
+        const draft = { monthly, prognoseOverrides: overrides };
+        let planned = initial;
+        let months = 0;
+        while (planned < target && months < 240) {
+            planned += plannedAmount(draft, addMonths(startMonth, months));
+            months++;
+        }
+        forecast = addMonths(startMonth, months);
+    } else if (target > 0 && initial >= target) forecast = new Date();
 
     return { target, initial, monthly, typedMonthly, needed, targetDate, startMonth, forecast };
 }
