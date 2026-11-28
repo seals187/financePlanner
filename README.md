@@ -1,20 +1,31 @@
 # financePlanner
 
-A small personal savings planner: create savings goals, record deposits,
-see when each goal will be reached and keep track of the accounts the
-money sits on. The UI is available in German, English and French.
+A small personal savings planner for a household: create savings goals on
+real bank accounts, record deposits and transfers, see when each goal will
+be reached and how everything fits into one plan. Protected by a login.
+The UI is available in German, English and French, on desktop and mobile.
 
 ## Features
 
-- Desktop layout with sidebar, goal timeline ("Zeitstrahl"), card and list views and a detail panel per goal
-- Mobile layout with expandable goal cards, filter chips and bottom navigation
-- Forecast vs. needed monthly rate per goal with a hint whether the target date is reachable
-- Goals with target amount, monthly rate, start and target date, category, tags, notes and icon
-- Deposit dialog with quick amounts, date (backdating possible), note and a live preview of the new balance
-- Collapsible deposit history on every goal card (date, amount, note; edit and delete in place)
-- Forecast per goal with adjustable monthly amounts
-- Dashboard with overall progress, top goals, categories and accounts
-- JSON export / import
+- **Login** – admin user from `.env` on first start, password change in the app,
+  rate-limited login, automatic sign-out after inactivity (app lock)
+- **My goals** – timeline, card and list views with a detail panel (desktop) or
+  expandable cards (mobile); filters for all / active / with target date / account /
+  reached; reached goals stay visible unless hidden in the settings
+- **Deposits & transfers** – deposit dialog with quick amounts, date and note;
+  transfers between goals; history per goal with edit and delete
+- **New / edit goal** – one page with a live preview in the plan; enter a monthly
+  rate or a target date and the other is calculated; existing money becomes an
+  initial balance
+- **Accounts** – bank accounts (bank, last IBAN digits, colour) shared by goals,
+  share per goal, monthly inflow, movements grouped by month
+- **Dashboard** – overall progress, saved per period (3 / 12 months / all),
+  deposits per month, progress per category, forecast of the total and the
+  next milestones (initial balances and transfers do not count as saved)
+- **Settings** – appearance (dark / light / system, accent colour, start page,
+  goal view, hide reached goals), language and number format, backups
+  (daily automatic, manual, download, import, restore), security, reminders
+  for due monthly rates (banner + browser notification)
 
 ## Running locally (Docker)
 
@@ -36,9 +47,8 @@ All options are documented in [`.env.example`](.env.example).
 | `finanzplaner`      | http://localhost:3000 | your real data (volume `finanzplaner_data`) |
 | `finanzplaner-test` | http://localhost:3001 | sample data (volume `finanzplaner_test_data`), login `admin` / `admin1234` (see `.env.test`) |
 
-The test instance mounts the project folder, so changes to `index.html`,
-`index.js` and `styles.css` are visible after a browser reload. Restart it
-after changing `server.js`:
+The test instance mounts the project folder, so changes in `public/` are
+visible after a browser reload. Restart it after changing server code:
 
 ```bash
 docker compose restart finanzplaner-test
@@ -53,28 +63,57 @@ reset it to fresh sample data at any time:
 docker compose exec finanzplaner-test npm run seed
 ```
 
-The sample data covers a reached goal, an active goal with a year of
-deposits, a goal that starts in the future, a goal past its target date,
-a goal without a monthly rate and a goal without any deposits. All dates
-are relative to today.
+The sample data covers three accounts, a reached goal, an active goal with a
+year of deposits, a goal that starts in the future, a goal past its target
+date, a goal without a monthly rate (with an initial balance and a transfer)
+and a goal without any deposits. All dates are relative to today.
+
+### Data, backups and upgrades
+
+- Data lives in `DATA_DIR`: `finanzplaner.json` (household), `users.json`
+  (users, password hashes, settings) and `backups/`.
+- A backup is created daily at `BACKUP_HOUR`; the last `BACKUP_KEEP` are kept.
+- Data of version 1 is converted to version 2 automatically on start; a
+  `pre-migration` backup is written first.
 
 ## Project structure
 
-| File          | Purpose                                         |
-|---------------|-------------------------------------------------|
-| `index.html`  | Markup of all tabs and dialogs                  |
-| `index.js`    | App logic, rendering and translations           |
-| `goals-view.js` | "My goals" view: timeline, cards, list, detail panel |
-| `icons.js`    | Inline SVG line icons                           |
-| `styles.css`  | Styles                                          |
-| `server.js`   | Express server: static files + `/api/data`      |
-| `seed.js`     | Sample data generator                           |
-| `GLOSSARY.md` | Domain language (goal, deposit, account, ...)   |
+| Path                      | Purpose                                              |
+|---------------------------|------------------------------------------------------|
+| `server.js`               | Express app: auth, static files, data and backup API |
+| `server/config.js`        | Reads and validates the `.env` configuration         |
+| `server/auth.js`          | Users, password hashing, sessions, login limits      |
+| `server/store.js`         | Reads / writes the household data                    |
+| `server/migrate.js`       | Converts data version 1 to version 2                 |
+| `server/backups.js`       | Daily and manual backups                             |
+| `seed.js`                 | Sample data generator                                |
+| `public/index.html`       | App shell, navigation and dialogs                    |
+| `public/core.js`          | Data, formatting, dialogs, settings, startup         |
+| `public/goals-view.js`    | My goals: timeline, cards, list, detail panel        |
+| `public/goal-form.js`     | New / edit goal with live preview                    |
+| `public/accounts-view.js` | Accounts, movements, account dialog                  |
+| `public/dashboard-view.js`| Dashboard and forecast                               |
+| `public/settings-view.js` | Settings (desktop) / "More" (mobile)                 |
+| `public/session.js`       | API calls, session keep-alive, app lock              |
+| `public/login.*`          | Login page                                           |
+| `public/i18n*.js`         | Translations (de / en / fr)                          |
+| `public/icons.js`         | Inline SVG line icons                                |
+| `GLOSSARY.md`             | Domain language (goal, deposit, transfer, account …) |
 
 ## Configuration
 
-| Variable        | Default | Description                                  |
-|-----------------|---------|----------------------------------------------|
-| `PORT`          | `80`    | HTTP port inside the container               |
-| `DATA_DIR`      | `/data` | Directory of `finanzplaner.json`             |
-| `SEED_ON_EMPTY` | unset   | `true` writes sample data if no data exists  |
+See [`.env.example`](.env.example) for every option with its default. The most
+important ones:
+
+| Variable                | Default | Description                                         |
+|-------------------------|---------|-----------------------------------------------------|
+| `ADMIN_USER` / `ADMIN_PASSWORD` | – | Admin created on the first start              |
+| `SESSION_SECRET`        | –       | Required, random string (min. 16 characters)        |
+| `SESSION_HOURS`         | `12`    | How long a login stays valid                        |
+| `AUTO_LOCK_MINUTES`     | `30`    | Default app lock (0 = off)                          |
+| `LOGIN_MAX_ATTEMPTS` / `LOGIN_LOCK_MINUTES` | `5` / `15` | Login rate limit           |
+| `COOKIE_SECURE`         | `false` | `true` behind HTTPS                                 |
+| `CURRENCY`              | `CHF`   | Currency shown everywhere                           |
+| `DEFAULT_LANGUAGE` / `DEFAULT_THEME` / `DEFAULT_ACCENT` | `de` / `dark` / `blue` | Defaults for new users |
+| `BACKUP_KEEP` / `BACKUP_HOUR` | `14` / `3` | Backup retention and time                    |
+| `SEED_ON_EMPTY`         | `false` | Test instances only: fill empty data with samples   |
