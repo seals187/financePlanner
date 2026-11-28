@@ -1,4 +1,5 @@
 services:
+  # Production-like instance with your real data (http://localhost:3000)
   finanzplaner:
     build: .
     ports:
@@ -7,5 +8,21 @@ services:
     volumes:
       - finanzplaner_data:/data
 
+  # Test instance with sample data (http://localhost:3001).
+  # The project folder is mounted, so frontend changes are visible
+  # after a browser reload. Restart the container after changing server.js.
+  finanzplaner-test:
+    build: .
+    ports:
+      - "3001:80"
+    container_name: finanzplaner-test
+    environment:
+      SEED_ON_EMPTY: "true"
+    volumes:
+      - ./:/app
+      - /app/node_modules
+      - finanzplaner_test_data:/data
+
 volumes:
   finanzplaner_data:
+  finanzplaner_test_data:
