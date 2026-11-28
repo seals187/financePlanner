@@ -7,3 +7,4 @@ data
 *.iml
 *.log
 .env
+.env.*

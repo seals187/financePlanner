@@ -520,6 +520,9 @@
         </div>
     </div>
 
+    <!-- Temporary sign-out until the new settings page exists -->
+    <div class="logout-row"><button type="button" class="secondary" onclick="logout()">Abmelden</button></div>
+
     <!-- ============ BOTTOM NAVIGATION (mobile) ============ -->
     <nav class="bottom-nav">
         <button class="nav-btn" data-tab="my-goals"><span class="nav-icon" data-svg="target" data-size="22"></span><span class="nav-label" data-i18n="nav.short.goals">Ziele</span></button>
@@ -534,6 +537,7 @@
 
 <!-- Own scripts. "defer" runs them in order once the HTML has been parsed.
      icons.js and goals-view.js only define functions used by index.js. -->
+<script src="session.js" defer></script>
 <script src="icons.js" defer></script>
 <script src="goals-view.js" defer></script>
 <script src="index.js" defer></script>

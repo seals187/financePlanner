@@ -18,14 +18,23 @@ money sits on. The UI is available in German, English and French.
 
 ## Running locally (Docker)
 
+The app is protected by a login. Create your configuration first:
+
 ```bash
+cp .env.example .env
+# set ADMIN_USER, ADMIN_PASSWORD (min. 8 characters) and SESSION_SECRET
 docker compose up -d --build
 ```
+
+On the first start the admin user is created from `ADMIN_USER` / `ADMIN_PASSWORD`
+(the password is stored as a scrypt hash in `DATA_DIR/users.json`). Later changes of
+`ADMIN_PASSWORD` are ignored unless `ADMIN_RESET_PASSWORD=true` is set for one restart.
+All options are documented in [`.env.example`](.env.example).
 
 | Service             | URL                   | Data                                   |
 |---------------------|-----------------------|----------------------------------------|
 | `finanzplaner`      | http://localhost:3000 | your real data (volume `finanzplaner_data`) |
-| `finanzplaner-test` | http://localhost:3001 | sample data (volume `finanzplaner_test_data`) |
+| `finanzplaner-test` | http://localhost:3001 | sample data (volume `finanzplaner_test_data`), login `admin` / `admin1234` (see `.env.test`) |
 
 The test instance mounts the project folder, so changes to `index.html`,
 `index.js` and `styles.css` are visible after a browser reload. Restart it

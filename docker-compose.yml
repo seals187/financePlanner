@@ -1,23 +1,32 @@
 services:
-  # Production-like instance with your real data (http://localhost:3000)
+  # Real instance with your data (http://localhost:3000).
+  # Needs a .env file: cp .env.example .env and fill in the values.
   finanzplaner:
     build: .
     ports:
       - "3000:80"
     container_name: finanzplaner
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      PORT: "80"
     volumes:
       - finanzplaner_data:/data
+    restart: unless-stopped
 
-  # Test instance with sample data (http://localhost:3001).
+  # Test instance with sample data (http://localhost:3001, login admin / admin1234).
   # The project folder is mounted, so frontend changes are visible
-  # after a browser reload. Restart the container after changing server.js.
+  # after a browser reload. Restart the container after changing server code.
   finanzplaner-test:
     build: .
     ports:
       - "3001:80"
     container_name: finanzplaner-test
+    env_file: .env.test
     environment:
-      SEED_ON_EMPTY: "true"
+      DATA_DIR: /data
+      PORT: "80"
+      ENV_FILE: /dev/null
     volumes:
       - ./:/app
       - /app/node_modules

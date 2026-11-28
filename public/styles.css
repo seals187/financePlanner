@@ -2244,3 +2244,91 @@ tbody tr:hover {
     -moz-appearance: textfield;
     appearance: textfield;
 }
+
+/* =========================================================
+   LOGIN PAGE
+   ========================================================= */
+.login-page {
+    min-height: 100vh;
+}
+
+.login-wrap {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 24px 16px;
+}
+
+:root .login-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    width: 100%;
+    max-width: 380px;
+    margin: 0;
+    padding: 28px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+.login-brand {
+    padding: 0 0 24px;
+}
+
+.login-title {
+    margin: 0;
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--ink);
+    -webkit-text-fill-color: currentColor;
+    background: none;
+}
+
+.login-sub {
+    margin: 4px 0 20px;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.login-card label {
+    margin-top: 12px;
+}
+
+.login-error,
+.login-notice {
+    margin-top: 14px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.login-error {
+    color: #F87171;
+    background: rgba(248, 113, 113, 0.08);
+    border: 1px solid rgba(248, 113, 113, 0.3);
+}
+
+.login-notice {
+    margin: 0 0 6px;
+    color: var(--muted);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+}
+
+.login-card .btn-primary-lg {
+    margin-top: 20px;
+}
+
+/* Temporary sign-out button, only on the settings tab */
+.logout-row {
+    display: none;
+    margin-top: 24px;
+}
+
+#tab-settings:not(.hidden) ~ .logout-row {
+    display: block;
+}

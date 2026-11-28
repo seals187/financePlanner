@@ -1,54 +1,98 @@
+/* =========================================================
+   finanzPlanner server
+   - serves the frontend from ./public (login required)
+   - stores the household data as JSON in DATA_DIR
+   - creates daily backups
+   ========================================================= */
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const { config, validateConfig } = require('./server/config');
+
+validateConfig();
+
+const { ensureAdmin, requireAuth, requireJson, registerAuthRoutes } = require('./server/auth');
+const { createBackup, listBackups, backupPath, readBackup, scheduleDailyBackup } = require('./server/backups');
+const { DATA_FILE, loadData, saveData, isValidData } = require('./server/store');
 const { writeSeedData } = require('./seed');
 
-const app = express();
-const PORT = Number(process.env.PORT) || 80;
-const DATA_DIR = process.env.DATA_DIR || '/data';
-const DATA_FILE = path.join(DATA_DIR, 'finanzplaner.json');
-
-app.use(express.json({ limit: '5mb' }));
-app.use(express.static(__dirname, { index: 'index.html' }));
-
-// Default data
-const defaultData = { goals: [], accounts: [], availableMoney: 0, maxMoney: 0 };
-
-// Make sure the data directory exists
-if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-}
+fs.mkdirSync(config.dataDir, { recursive: true });
+ensureAdmin();
 
 // Test instances start with sample data when no data exists yet
-if (process.env.SEED_ON_EMPTY === 'true' && !fs.existsSync(DATA_FILE)) {
+if (config.seedOnEmpty && !fs.existsSync(DATA_FILE)) {
     writeSeedData(DATA_FILE);
     console.log(`Seeded sample data into ${DATA_FILE}`);
 }
 
-// GET - load data
-app.get('/api/data', (req, res) => {
-    try {
-        if (fs.existsSync(DATA_FILE)) {
-            const data = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-            res.json(data);
-        } else {
-            res.json(defaultData);
-        }
-    } catch (e) {
-        res.json(defaultData);
-    }
+// Load once at startup so older data is migrated (with a backup) right away
+loadData();
+
+const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 'loopback');
+app.use(express.json({ limit: '5mb' }));
+
+// Basic security headers
+app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'same-origin');
+    next();
 });
 
-// POST - save data
+app.use(requireJson);
+app.use(requireAuth);
+registerAuthRoutes(app);
+
+const PUBLIC_DIR = path.join(__dirname, 'public');
+app.get('/login', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'login.html')));
+app.use(express.static(PUBLIC_DIR, { index: 'index.html' }));
+
+/* ---------- household data ---------- */
+
+app.get('/api/data', (req, res) => {
+    res.json(loadData());
+});
+
 app.post('/api/data', (req, res) => {
+    if (!isValidData(req.body)) return res.status(400).json({ error: 'invalid data' });
     try {
-        fs.writeFileSync(DATA_FILE, JSON.stringify(req.body, null, 2));
+        saveData(req.body);
         res.json({ success: true });
     } catch (e) {
         res.status(500).json({ error: e.message });
     }
 });
 
-app.listen(PORT, () => {
-    console.log(`Finanzplaner running on port ${PORT}`);
+/* ---------- backups ---------- */
+
+app.get('/api/backups', (req, res) => {
+    res.json({ backups: listBackups(), keep: config.backupKeep, hour: config.backupHour });
+});
+
+app.post('/api/backups', (req, res) => {
+    const name = createBackup(DATA_FILE, 'manual');
+    if (!name) return res.status(400).json({ error: 'no data yet' });
+    res.json({ name });
+});
+
+app.get('/api/backups/:name', (req, res) => {
+    const file = backupPath(req.params.name);
+    if (!file) return res.status(404).json({ error: 'not found' });
+    res.download(file, req.params.name);
+});
+
+app.post('/api/backups/:name/restore', (req, res) => {
+    const data = readBackup(req.params.name);
+    if (!data) return res.status(404).json({ error: 'not found' });
+    createBackup(DATA_FILE, 'pre-restore');
+    saveData(data, { migrate: true });
+    res.json({ success: true });
+});
+
+scheduleDailyBackup(DATA_FILE);
+
+app.listen(config.port, () => {
+    console.log(`${config.appName} ${config.version} running on port ${config.port}`);
 });

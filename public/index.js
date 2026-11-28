@@ -998,21 +998,16 @@ function tf(key, vars = {}) {
     );
 }
 
-/* Persist data on the server so it survives a reload.
-   If the request fails (e.g. in a static preview), the app
-   keeps working - just without saving. */
+/* Persist data on the server (session.js redirects to the login on 401) */
 function save() {
-    fetch('/api/data', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ goals, accounts, availableMoney, maxMoney })
-    }).catch(e => console.error('Saving failed:', e));
+    api('/api/data', { method: 'POST', body: { goals, accounts, availableMoney, maxMoney } })
+        .catch(e => console.error('Saving failed:', e));
 }
 
 async function load() {
     try {
-        const response = await fetch('/api/data');
-        const data = await response.json();
+        await loadSessionUser();
+        const data = await api('/api/data');
         goals = data.goals || [];
         accounts = data.accounts || [];
         availableMoney = data.availableMoney || 0;
