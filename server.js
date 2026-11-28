@@ -65,6 +65,17 @@ app.post('/api/data', (req, res) => {
     }
 });
 
+/* Import an exported file (any version); a backup is taken first */
+app.post('/api/import', (req, res) => {
+    const data = req.body && req.body.data;
+    if (!data || typeof data !== 'object' || !Array.isArray(data.goals)) {
+        return res.status(400).json({ error: 'invalid file' });
+    }
+    createBackup(DATA_FILE, 'pre-restore');
+    saveData(data, { migrate: true });
+    res.json({ success: true });
+});
+
 /* ---------- backups ---------- */
 
 app.get('/api/backups', (req, res) => {

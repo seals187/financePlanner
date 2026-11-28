@@ -18,6 +18,19 @@ const ICON_PATHS = {
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
     forecast: '<path d="M4 19V5M4 19h16"/><path d="M7 15l4-4 3 3 5-6"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+    transfer: '<path d="M4 8h13M13 4l4 4-4 4"/><path d="M20 16H7M11 12l-4 4 4 4"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    upload: '<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+    chevronRight: '<path d="M9 5l7 7-7 7"/>',
+    chevronLeft: '<path d="M15 5l-7 7 7 7"/>',
+    logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4M6 12h10"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    restore: '<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5"/><path d="M4 4v4.5h4.5"/>',
 
     // Goal icons
     file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
@@ -44,8 +57,12 @@ const GOAL_ICON_MAP = {
 
 /* Fallback icon per category when a goal has no icon */
 const CATEGORY_ICON_MAP = {
-    steuern: "file", kamera: "camera", pc: "monitor", velo: "bike", auto: "car", ferien: "plane"
+    auto: "car", ferien: "plane", hobby: "gamepad", pflicht: "file", sicherheit: "shield", wohnen: "home",
+    steuern: "file", kamera: "camera", pc: "monitor", velo: "bike"
 };
+
+/* Icons offered when creating a goal */
+const GOAL_ICON_CHOICES = ["car", "camera", "plane", "file", "shield", "monitor", "target", "home", "gamepad", "bike", "book", "gem", "users", "coins", "bank"];
 
 /* Return the SVG markup of an icon */
 function icon(name, size = 18) {
@@ -54,9 +71,9 @@ function icon(name, size = 18) {
         'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
 }
 
-/* Line icon for a goal */
+/* Line icon for a goal (icon key; older data may still hold an emoji) */
 function goalIconSvg(goal, size = 18) {
-    const name = GOAL_ICON_MAP[goal.icon] || CATEGORY_ICON_MAP[goal.category] || "target";
+    const name = (ICON_PATHS[goal.icon] && goal.icon) || GOAL_ICON_MAP[goal.icon] || CATEGORY_ICON_MAP[goal.category] || "target";
     return icon(name, size);
 }
 
