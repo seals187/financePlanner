@@ -10,7 +10,7 @@ let editingGoalId = null;
 let depositingGoalId = null;
 let editingAccountId = null;
 let editingTransactionGoalId = null;
-let editingTransactionIndex = null;
+let editingDepositId = null; // id of the deposit in the edit dialog
 let draggedGoalId = null;
 let prognoseGoalId = null;
 let prognoseEditMonth = null;
@@ -18,6 +18,9 @@ let prognoseMonthlyOverrides = {}; // { monthIndex: amount }
 let selectedIcon = ""; // Selected icon for a new goal
 let expandedNotes = {}; // { goalId: true/false }
 let expandedDates = {}; // { goalId: true/false }
+let expandedHistory = {}; // { goalId: true/false } - deposit history opened
+let showAllHistory = {}; // { goalId: true/false } - show all deposits instead of the latest few
+const HISTORY_PREVIEW_COUNT = 5;
 let sortMode = "manual";
 let goalViewMode = "normal";
 let selectedCategory = "";
@@ -257,12 +260,38 @@ const translations = {
         "prognose.edit": "Ändern",
 
         // Transaction Edit
-        "transEdit.title": "Transaktion bearbeiten",
+        "transEdit.title": "Einzahlung bearbeiten",
         "transEdit.date": "Datum",
         "transEdit.amount": "Betrag (CHF)",
         "transEdit.comment": "Bemerkung",
         "transEdit.save": "Speichern",
         "transEdit.cancel": "Abbrechen",
+
+        // Deposit dialog
+        "deposit.date": "Datum",
+        "deposit.currentState": "Aktueller Stand",
+        "deposit.newState": "Neuer Stand",
+        "deposit.availableAfter": "Verfügbar danach",
+        "deposit.monthlyChip": "Monatsrate",
+        "deposit.submit": "{amount} einzahlen",
+        "deposit.submitEmpty": "Einzahlen",
+        "deposit.reachesGoal": "🎉 Damit ist das Ziel erreicht!",
+        "deposit.warnExceeds": "Der Betrag ist höher als dein verfügbares Geld ({available}). Verfügbar wird negativ.",
+        "deposit.initialBalance": "Startguthaben",
+
+        // Deposit history
+        "history.title": "Einzahlungen",
+        "history.count": "{n} Einzahlungen",
+        "history.countOne": "1 Einzahlung",
+        "history.last": "letzte {when}",
+        "history.empty": "Noch keine Einzahlungen",
+        "history.showAll": "Alle anzeigen ({n})",
+        "history.showLess": "Weniger anzeigen",
+        "history.collapse": "einklappen",
+        "history.edit": "Einzahlung bearbeiten",
+        "history.delete": "Einzahlung löschen",
+        "history.deleteConfirm": "Einzahlung vom {date} ({amount}) wirklich löschen?",
+        "history.amountInvalid": "Betrag muss grösser als 0 sein!",
 
         // Dynamic messages
         "msg.today": "(heute)",
@@ -514,12 +543,38 @@ const translations = {
         "prognose.edit": "Change",
 
         // Transaction Edit
-        "transEdit.title": "Edit Transaction",
+        "transEdit.title": "Edit deposit",
         "transEdit.date": "Date",
         "transEdit.amount": "Amount (CHF)",
         "transEdit.comment": "Note",
         "transEdit.save": "Save",
         "transEdit.cancel": "Cancel",
+
+        // Deposit dialog
+        "deposit.date": "Date",
+        "deposit.currentState": "Current balance",
+        "deposit.newState": "New balance",
+        "deposit.availableAfter": "Available afterwards",
+        "deposit.monthlyChip": "Monthly rate",
+        "deposit.submit": "Deposit {amount}",
+        "deposit.submitEmpty": "Deposit",
+        "deposit.reachesGoal": "🎉 This reaches the goal!",
+        "deposit.warnExceeds": "The amount exceeds your available money ({available}). Available will become negative.",
+        "deposit.initialBalance": "Initial balance",
+
+        // Deposit history
+        "history.title": "Deposits",
+        "history.count": "{n} deposits",
+        "history.countOne": "1 deposit",
+        "history.last": "last {when}",
+        "history.empty": "No deposits yet",
+        "history.showAll": "Show all ({n})",
+        "history.showLess": "Show less",
+        "history.collapse": "collapse",
+        "history.edit": "Edit deposit",
+        "history.delete": "Delete deposit",
+        "history.deleteConfirm": "Really delete the deposit from {date} ({amount})?",
+        "history.amountInvalid": "Amount must be greater than 0!",
 
         // Dynamic messages
         "msg.today": "(today)",
@@ -769,12 +824,38 @@ const translations = {
         "prognose.edit": "Modifier",
 
         // Transaction Edit
-        "transEdit.title": "Modifier Transaction",
+        "transEdit.title": "Modifier le versement",
         "transEdit.date": "Date",
         "transEdit.amount": "Montant (CHF)",
         "transEdit.comment": "Remarque",
         "transEdit.save": "Enregistrer",
         "transEdit.cancel": "Annuler",
+
+        // Deposit dialog
+        "deposit.date": "Date",
+        "deposit.currentState": "Solde actuel",
+        "deposit.newState": "Nouveau solde",
+        "deposit.availableAfter": "Disponible ensuite",
+        "deposit.monthlyChip": "Mensualité",
+        "deposit.submit": "Verser {amount}",
+        "deposit.submitEmpty": "Verser",
+        "deposit.reachesGoal": "🎉 L'objectif est ainsi atteint !",
+        "deposit.warnExceeds": "Le montant dépasse ton argent disponible ({available}). Le disponible deviendra négatif.",
+        "deposit.initialBalance": "Solde initial",
+
+        // Deposit history
+        "history.title": "Versements",
+        "history.count": "{n} versements",
+        "history.countOne": "1 versement",
+        "history.last": "dernier {when}",
+        "history.empty": "Pas encore de versements",
+        "history.showAll": "Tout afficher ({n})",
+        "history.showLess": "Afficher moins",
+        "history.collapse": "réduire",
+        "history.edit": "Modifier le versement",
+        "history.delete": "Supprimer le versement",
+        "history.deleteConfirm": "Supprimer vraiment le versement du {date} ({amount}) ?",
+        "history.amountInvalid": "Le montant doit être supérieur à 0 !",
 
         // Dynamic messages
         "msg.today": "(aujourd'hui)",
@@ -805,6 +886,14 @@ function t(key) {
     return text;
 }
 
+/* Translate a key and fill {placeholders}, e.g. tf("history.count", { n: 3 }) */
+function tf(key, vars = {}) {
+    return Object.keys(vars).reduce(
+        (text, name) => text.split("{" + name + "}").join(vars[name]),
+        t(key)
+    );
+}
+
 /* Persist data on the server so it survives a reload.
    If the request fails (e.g. in a static preview), the app
    keeps working - just without saving. */
@@ -828,12 +917,107 @@ async function load() {
         goals = []; accounts = []; availableMoney = 0; maxMoney = 0;
     }
     cleanupOrphanedAccounts();
+    if (normalizeDeposits()) save();
     render();
 }
 
 function cleanupOrphanedAccounts() {
     const goalIds = new Set(goals.map(g => g.id));
     accounts = accounts.filter(a => goalIds.has(a.goalId));
+}
+
+/* =========================================================
+   1.1 DEPOSITS
+   A deposit is stored on the account it was paid into:
+   account.transactions = [{ id, date, amount, comment }].
+   The balance of an account is always the sum of its deposits.
+   ========================================================= */
+
+/* Create a numeric id that is unique enough for local data */
+function newId() {
+    return Date.now() * 1000 + Math.floor(Math.random() * 1000);
+}
+
+/* Today's date as YYYY-MM-DD in local time */
+function todayIso() {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+function sumDeposits(account) {
+    return (account.transactions || []).reduce((sum, d) => sum + d.amount, 0);
+}
+
+/* Recalculate an account's balance from its deposits */
+function recalcAccount(account) {
+    account.amount = Math.round(sumDeposits(account) * 100) / 100;
+}
+
+/* Bring older data in line with the rule "balance = sum of deposits".
+   Missing ids are added, and a balance that is higher than its deposits
+   gets an "initial balance" deposit so no money is lost.
+   Returns true if anything changed. */
+function normalizeDeposits() {
+    let changed = false;
+    accounts.forEach(account => {
+        if (!Array.isArray(account.transactions)) {
+            account.transactions = [];
+        }
+        account.transactions.forEach(deposit => {
+            if (deposit.id === undefined || deposit.id === null) {
+                deposit.id = newId();
+                changed = true;
+            }
+            deposit.amount = Number(deposit.amount) || 0;
+        });
+
+        const stored = Number(account.amount) || 0;
+        const difference = Math.round((stored - sumDeposits(account)) * 100) / 100;
+        if (difference > 0) {
+            const dates = account.transactions.map(d => d.date).filter(Boolean).sort();
+            account.transactions.unshift({
+                id: newId(),
+                date: dates[0] || todayIso(),
+                amount: difference,
+                comment: t("deposit.initialBalance")
+            });
+            changed = true;
+        }
+        if (difference !== 0) changed = true;
+        recalcAccount(account);
+    });
+    return changed;
+}
+
+/* All deposits of a goal (across its accounts), newest first */
+function getDeposits(goalId) {
+    return accounts
+        .filter(a => a.goalId === goalId)
+        .flatMap(account => (account.transactions || []).map(d => ({ ...d, accountId: account.id, accountName: account.name })))
+        .sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.id - a.id);
+}
+
+/* Find a deposit by id; returns { account, deposit } or null */
+function findDeposit(depositId) {
+    for (const account of accounts) {
+        const deposit = (account.transactions || []).find(d => d.id === depositId);
+        if (deposit) return { account, deposit };
+    }
+    return null;
+}
+
+/* Add a deposit to the goal's first account and reduce the available money */
+function addDeposit(goalId, amount, date, comment) {
+    const account = accounts.find(a => a.goalId === goalId);
+    if (!account || !(amount > 0)) return false;
+
+    if (!account.transactions) account.transactions = [];
+    const deposit = { id: newId(), date: date || todayIso(), amount: amount };
+    if (comment) deposit.comment = comment;
+    account.transactions.push(deposit);
+    recalcAccount(account);
+    availableMoney -= amount;
+    return true;
 }
 
 /* =========================================================
@@ -849,6 +1033,49 @@ function chf(n) {
 function formatDate(dateStr) {
     const d = new Date(dateStr);
     return d.toLocaleDateString("de-CH", { day: "numeric", month: "long", year: "numeric" });
+}
+
+/* Locale for the current UI language */
+function getLocale() {
+    return currentLanguage === "en" ? "en-US" : currentLanguage === "fr" ? "fr-FR" : "de-CH";
+}
+
+/* Format an amount with up to 2 decimals, e.g. 80.5 -> "80.50 CHF" */
+function chfExact(n) {
+    const rounded = Math.round(n * 100) / 100;
+    const hasCents = Math.abs(rounded % 1) > 0.001;
+    return rounded.toLocaleString("de-CH", {
+        minimumFractionDigits: hasCents ? 2 : 0,
+        maximumFractionDigits: 2
+    }) + " CHF";
+}
+
+/* Short date in the UI language, e.g. "28. Nov. 2026" */
+function formatShortDate(isoDate) {
+    if (!isoDate) return "";
+    const d = new Date(isoDate + "T12:00:00");
+    return d.toLocaleDateString(getLocale(), { day: "numeric", month: "short", year: "numeric" });
+}
+
+/* Relative time from an ISO date, e.g. "vor 3 Tagen" / "3 days ago" */
+function relativeWhen(isoDate) {
+    const today = new Date(todayIso() + "T12:00:00");
+    const then = new Date(isoDate + "T12:00:00");
+    const days = Math.round((then - today) / (1000 * 60 * 60 * 24));
+    const rtf = new Intl.RelativeTimeFormat(getLocale(), { numeric: "auto" });
+    if (Math.abs(days) < 30) return rtf.format(days, "day");
+    if (Math.abs(days) < 365) return rtf.format(Math.round(days / 30.44), "month");
+    return rtf.format(Math.round(days / 365), "year");
+}
+
+/* Escape user input before putting it into HTML */
+function escapeHtml(value) {
+    return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
 }
 
 /* Calculate the monthly deposit needed to reach the target date */
@@ -1074,25 +1301,6 @@ function openEditModal(id) {
     document.getElementById("edit-tags").value = goal.tags ? goal.tags.join(", ") : "";
     document.getElementById("edit-notes").value = goal.notes ? goal.notes : "";
 
-    // Show transactions
-    const transactionsList = document.getElementById("transactions-list");
-    if (primaryAccount && primaryAccount.transactions && primaryAccount.transactions.length > 0) {
-        transactionsList.innerHTML = primaryAccount.transactions.map((trans, idx) => `
-            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px; background: rgba(14, 165, 233, 0.08); margin-bottom: 6px; border-radius: 6px;">
-                <div>
-                    <div>${trans.date} — ${chf(trans.amount)}</div>
-                    ${trans.comment ? `<div style="font-size: 10px; color: var(--muted); margin-top: 2px;">💬 ${trans.comment}</div>` : ""}
-                </div>
-                <div style="display: flex; gap: 4px;">
-                    <button type="button" class="del" style="padding: 4px 6px; font-size: 10px;" title="bearbeiten" onclick="editTransaction(${id}, ${idx})">✎</button>
-                    <button type="button" class="del" style="padding: 4px 6px; font-size: 10px;" title="löschen" onclick="deleteTransaction(${id}, ${idx})">🗑</button>
-                </div>
-            </div>
-        `).join("");
-    } else {
-        transactionsList.innerHTML = '<p style="color: var(--muted); margin: 0;">' + t("empty.noTransactions") + '</p>';
-    }
-
     document.getElementById("edit-modal").classList.remove("hidden");
 }
 
@@ -1127,38 +1335,101 @@ function openDepositModal(id) {
         return;
     }
 
+    document.getElementById("deposit-goal-icon").textContent = goal.icon || "💰";
     document.getElementById("deposit-goal-name").textContent = goal.name;
 
-    const buttonsDiv = document.getElementById("deposit-buttons");
-    buttonsDiv.innerHTML = "";
+    const saved = savedForGoal(goal.id);
+    const pct = goal.target > 0 ? Math.min((saved / goal.target) * 100, 100) : 0;
+    document.getElementById("deposit-current-value").textContent = chf(saved) + " / " + chf(goal.target);
+    document.getElementById("deposit-current-bar").style.width = pct + "%";
 
-    const quickAmounts = [50, 100, 200, 500, 1000, 1500, 2000, 2500, 3000];
-    quickAmounts.forEach(amount => {
+    // Quick amount chips: they fill in the amount, the user confirms with the button
+    const chips = document.getElementById("deposit-buttons");
+    chips.innerHTML = "";
+    const quickAmounts = [];
+    if (goal.monthly > 0) quickAmounts.push({ amount: goal.monthly, label: t("deposit.monthlyChip") + " · " + chf(goal.monthly), monthly: true });
+    [50, 100, 200, 500, 1000].forEach(amount => quickAmounts.push({ amount, label: chf(amount) }));
+
+    quickAmounts.forEach(chip => {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "deposit-btn";
-        btn.textContent = chf(amount);
-        btn.onclick = () => depositQuickAmount(amount);
-        buttonsDiv.appendChild(btn);
+        btn.className = "deposit-chip" + (chip.monthly ? " deposit-chip-monthly" : "");
+        btn.textContent = chip.label;
+        btn.dataset.amount = chip.amount;
+        btn.onclick = () => {
+            document.getElementById("deposit-amount").value = chip.amount;
+            updateDepositPreview();
+        };
+        chips.appendChild(btn);
     });
 
-    if (goal.monthly > 0) {
-        const monthlyBtn = document.createElement("button");
-        monthlyBtn.type = "button";
-        monthlyBtn.className = "deposit-btn deposit-btn-monthly";
-        monthlyBtn.textContent = chf(goal.monthly) + " (" + t("goal.perMonth").replace("/ ", "").trim() + ")";
-        monthlyBtn.onclick = () => depositQuickAmount(goal.monthly);
-        buttonsDiv.appendChild(monthlyBtn);
+    const dateInput = document.getElementById("deposit-date");
+    dateInput.value = todayIso();
+    dateInput.max = todayIso();
+    document.getElementById("deposit-amount").value = "";
+    document.getElementById("deposit-comment").value = "";
+    updateDepositPreview();
+
+    document.getElementById("deposit-modal").classList.remove("hidden");
+    setTimeout(() => document.getElementById("deposit-amount").focus(), 0);
+}
+
+/* Update the preview (new balance, available money, warning) while typing */
+function updateDepositPreview() {
+    const goal = goals.find(g => g.id === depositingGoalId);
+    if (!goal) return;
+
+    const amount = Number(document.getElementById("deposit-amount").value) || 0;
+    const preview = document.getElementById("deposit-preview");
+    const warning = document.getElementById("deposit-warning");
+    const submit = document.getElementById("deposit-submit");
+
+    // Highlight the chip that matches the entered amount
+    document.querySelectorAll("#deposit-buttons .deposit-chip").forEach(btn => {
+        btn.classList.toggle("active", Number(btn.dataset.amount) === amount);
+    });
+
+    if (amount <= 0) {
+        preview.classList.add("hidden");
+        warning.classList.add("hidden");
+        submit.textContent = t("deposit.submitEmpty");
+        return;
     }
 
-    document.getElementById("deposit-amount").value = "";
-    document.getElementById("deposit-modal").classList.remove("hidden");
+    const saved = savedForGoal(goal.id);
+    const newSaved = saved + amount;
+    const pct = goal.target > 0 ? (newSaved / goal.target) * 100 : 0;
+    const availableAfter = availableMoney - amount;
+
+    preview.innerHTML =
+        '<div class="deposit-preview-row">' +
+            '<span>' + t("deposit.newState") + '</span>' +
+            '<strong>' + chf(newSaved) + ' / ' + chf(goal.target) + ' <em>(' + Math.round(pct) + '%)</em></strong>' +
+        '</div>' +
+        '<div class="bar"><span style="width:' + Math.min(pct, 100) + '%"></span></div>' +
+        '<div class="deposit-preview-row deposit-preview-sub">' +
+            '<span>' + t("deposit.availableAfter") + '</span>' +
+            '<span class="' + (availableAfter < 0 ? "negative" : "") + '">' + chf(availableAfter) + '</span>' +
+        '</div>' +
+        (saved < goal.target && newSaved >= goal.target ? '<div class="deposit-preview-goal">' + t("deposit.reachesGoal") + '</div>' : '');
+    preview.classList.remove("hidden");
+
+    if (amount > availableMoney) {
+        warning.textContent = "⚠️ " + tf("deposit.warnExceeds", { available: chf(availableMoney) });
+        warning.classList.remove("hidden");
+    } else {
+        warning.classList.add("hidden");
+    }
+
+    submit.textContent = tf("deposit.submit", { amount: chfExact(amount) });
 }
 
 function closeDepositModal() {
     document.getElementById("deposit-modal").classList.add("hidden");
     depositingGoalId = null;
 }
+
+document.getElementById("deposit-amount").addEventListener("input", updateDepositPreview);
 
 // Close the deposit modal when clicking outside of it
 document.getElementById("deposit-modal").addEventListener("click", function(e) {
@@ -1356,7 +1627,7 @@ document.getElementById("add-account-modal").addEventListener("click", function(
 function closeTransactionEditModal() {
     document.getElementById("trans-edit-modal").classList.add("hidden");
     editingTransactionGoalId = null;
-    editingTransactionIndex = null;
+    editingDepositId = null;
 }
 
 // Close the transaction edit modal when clicking outside of it
@@ -1543,50 +1814,36 @@ function resetPrognose() {
 }
 
 function saveTransactionEdit() {
-    if (editingTransactionGoalId === null || editingTransactionIndex === null) return;
+    if (editingDepositId === null) return;
 
-    const account = accounts.find(a => a.goalId === editingTransactionGoalId);
-    if (!account || !account.transactions) return;
+    const found = findDeposit(editingDepositId);
+    if (!found) return;
+    const { account, deposit } = found;
 
-    const trans = account.transactions[editingTransactionIndex];
     const newAmount = Number(document.getElementById("trans-edit-amount").value) || 0;
     const newDate = document.getElementById("trans-edit-date").value;
+    const newComment = document.getElementById("trans-edit-comment").value.trim();
 
     if (newAmount <= 0) {
-        alert("Betrag muss größer als 0 sein!");
+        alert(t("history.amountInvalid"));
         return;
     }
 
-    const diff = newAmount - trans.amount;
-    account.amount += diff;
-    availableMoney -= diff;
+    // Changing the amount moves the difference from/to the available money
+    availableMoney -= newAmount - deposit.amount;
 
-    trans.amount = newAmount;
-    trans.date = newDate;
+    deposit.amount = newAmount;
+    deposit.date = newDate || deposit.date;
+    if (newComment) {
+        deposit.comment = newComment;
+    } else {
+        delete deposit.comment;
+    }
+    recalcAccount(account);
 
     save();
     closeTransactionEditModal();
-    closeEditModal();
     render();
-}
-
-function depositQuickAmount(amount, comment = "") {
-    const goal = goals.find(g => g.id === depositingGoalId);
-    if (!goal) return;
-
-    const account = accounts.find(a => a.goalId === depositingGoalId);
-    if (!account) return;
-
-    if (!account.transactions) account.transactions = [];
-
-    const today = new Date().toISOString().split('T')[0];
-    const transaction = { date: today, amount: amount };
-    if (comment) transaction.comment = comment;
-    account.transactions.push(transaction);
-    account.amount += amount;
-    save();
-    render();
-    closeDepositModal();
 }
 
 function depositMonthly(goalId) {
@@ -1607,16 +1864,10 @@ function depositMonthly(goalId) {
         return;
     }
 
-    const account = accounts.find(a => a.goalId === goalId);
-    if (!account) return;
-
-    if (!account.transactions) account.transactions = [];
-
-    const today = new Date().toISOString().split('T')[0];
-    account.transactions.push({ date: today, amount: goal.monthly });
-    account.amount += goal.monthly;
-    save();
-    render();
+    if (addDeposit(goalId, goal.monthly, todayIso(), "")) {
+        save();
+        render();
+    }
 }
 
 /* =========================================================
@@ -1844,6 +2095,7 @@ function render() {
                     return dateInfo;
                 })() : '') +
                 notesHtml +
+                renderHistoryHtml(goal) +
                 '<div class="goal-actions">' +
                 '<button class="action-btn" onclick="openDepositModal(' + goal.id + ')" ' + (!isActive ? 'disabled style="opacity: 0.5; cursor: not-allowed;"' : '') + '>' + t("goal.deposit") + '</button>' +
                 (goal.monthly > 0 ? '<button class="action-btn" style="padding: 6px 10px; font-size: 11px; background: rgba(16, 185, 129, 0.1); border: 1px solid var(--success); color: var(--success);" title="' + t("goal.monthly") + '" onclick="depositMonthly(' + goal.id + ')" ' + (!isActive ? 'disabled style="opacity: 0.5; cursor: not-allowed;"' : '') + '>' + chf(goal.monthly) + '</button>' : '') +
@@ -2151,6 +2403,7 @@ function importData(event) {
             if (confirm("Möchtest du deine aktuellen Ziele und Konten wirklich durch die importierten Daten ersetzen?")) {
                 goals = data.goals || [];
                 accounts = data.accounts || [];
+                normalizeDeposits();
                 save();
                 render();
                 alert("✅ Daten erfolgreich importiert!");
@@ -2386,10 +2639,14 @@ document.getElementById("edit-form").addEventListener("submit", function (e) {
 document.getElementById("deposit-form").addEventListener("submit", function (e) {
     e.preventDefault();
     const amount = Number(document.getElementById("deposit-amount").value);
+    const date = document.getElementById("deposit-date").value || todayIso();
     const comment = document.getElementById("deposit-comment").value.trim();
-    if (amount > 0) {
-        depositQuickAmount(amount, comment);
-        document.getElementById("deposit-comment").value = "";
+    if (amount > 0 && addDeposit(depositingGoalId, amount, date, comment)) {
+        // Open the history so the new deposit is visible right away
+        expandedHistory[depositingGoalId] = true;
+        save();
+        closeDepositModal();
+        render();
     }
 });
 
@@ -2406,12 +2663,21 @@ document.getElementById("edit-account-form").addEventListener("submit", function
 
 document.getElementById("account-form").addEventListener("submit", function (e) {
     e.preventDefault();
-    accounts.push({
+    // A starting amount is recorded as an "initial balance" deposit,
+    // so the balance always equals the sum of the deposits
+    const startAmount = Number(document.getElementById("a-amount").value) || 0;
+    const account = {
         id: Date.now(),
         name: document.getElementById("a-name").value.trim(),
         goalId: Number(document.getElementById("a-goal").value),
-        amount: Number(document.getElementById("a-amount").value)
-    });
+        amount: 0,
+        transactions: []
+    };
+    if (startAmount > 0) {
+        account.transactions.push({ id: newId(), date: todayIso(), amount: startAmount, comment: t("deposit.initialBalance") });
+    }
+    recalcAccount(account);
+    accounts.push(account);
     this.reset();
     save();
     render();
@@ -2533,35 +2799,102 @@ function setupDragAndDrop() {
     }, { passive: false });
 }
 
-function editTransaction(goalId, transactionIndex) {
-    editingTransactionGoalId = goalId;
-    editingTransactionIndex = transactionIndex;
-    const account = accounts.find(a => a.goalId === goalId);
-    if (!account || !account.transactions) return;
+/* Open the edit dialog for a single deposit (identified by its id) */
+function editTransaction(depositId) {
+    const found = findDeposit(depositId);
+    if (!found) return;
 
-    const trans = account.transactions[transactionIndex];
-    if (!trans) return;
+    editingTransactionGoalId = found.account.goalId;
+    editingDepositId = depositId;
 
-    document.getElementById("trans-edit-date").value = trans.date;
-    document.getElementById("trans-edit-amount").value = trans.amount;
+    document.getElementById("trans-edit-date").value = found.deposit.date;
+    document.getElementById("trans-edit-date").max = todayIso();
+    document.getElementById("trans-edit-amount").value = found.deposit.amount;
+    document.getElementById("trans-edit-comment").value = found.deposit.comment || "";
     document.getElementById("trans-edit-modal").classList.remove("hidden");
 }
 
-function deleteTransaction(goalId, transactionIndex) {
-    const account = accounts.find(a => a.goalId === goalId);
-    if (!account || !account.transactions) return;
+/* Delete a deposit and give its amount back to the available money */
+function deleteTransaction(depositId) {
+    const found = findDeposit(depositId);
+    if (!found) return;
+    const { account, deposit } = found;
 
-    const trans = account.transactions[transactionIndex];
-    if (!trans) return;
-
-    if (confirm(`Transaktion vom ${trans.date} (${chf(trans.amount)}) wirklich löschen?`)) {
-        account.amount -= trans.amount;
-        account.transactions.splice(transactionIndex, 1);
-        availableMoney += trans.amount;
+    const question = tf("history.deleteConfirm", { date: formatShortDate(deposit.date), amount: chfExact(deposit.amount) });
+    if (confirm(question)) {
+        account.transactions = account.transactions.filter(d => d.id !== depositId);
+        recalcAccount(account);
+        availableMoney += deposit.amount;
         save();
-        openEditModal(goalId);
         render();
     }
+}
+
+function toggleHistory(goalId) {
+    expandedHistory[goalId] = !expandedHistory[goalId];
+    if (!expandedHistory[goalId]) showAllHistory[goalId] = false;
+    render();
+}
+
+function toggleHistoryAll(goalId) {
+    showAllHistory[goalId] = !showAllHistory[goalId];
+    render();
+}
+
+/* Build the collapsible deposit history of a goal card */
+function renderHistoryHtml(goal) {
+    const deposits = getDeposits(goal.id);
+    const isOpen = expandedHistory[goal.id] || false;
+    const countText = deposits.length === 1 ? t("history.countOne") : tf("history.count", { n: deposits.length });
+
+    let summary;
+    if (deposits.length === 0) {
+        summary = t("history.empty");
+    } else {
+        summary = countText + ' · ' + tf("history.last", { when: relativeWhen(deposits[0].date) });
+    }
+
+    let html = '<div class="history' + (isOpen ? ' open' : '') + '">';
+    html += '<button type="button" class="history-toggle" onclick="toggleHistory(' + goal.id + ')" aria-expanded="' + isOpen + '">' +
+        '<span class="history-caret">▶</span>' +
+        '<span class="history-title">' + t("history.title") + '</span>' +
+        '<span class="history-summary">' + summary + '</span>' +
+        '</button>';
+
+    if (isOpen) {
+        if (deposits.length === 0) {
+            html += '<div class="history-empty">' + t("history.empty") + '</div>';
+        } else {
+            const showAll = showAllHistory[goal.id] || false;
+            const visible = showAll ? deposits : deposits.slice(0, HISTORY_PREVIEW_COUNT);
+            const showAccount = new Set(deposits.map(d => d.accountName)).size > 1;
+
+            html += '<ul class="history-list">';
+            visible.forEach(d => {
+                const meta = [d.comment ? escapeHtml(d.comment) : '', showAccount ? '🏦 ' + escapeHtml(d.accountName) : '']
+                    .filter(Boolean).join(' · ');
+                html += '<li class="history-item">' +
+                    '<div class="history-date">' + formatShortDate(d.date) + '</div>' +
+                    '<div class="history-meta">' + (meta || '&nbsp;') + '</div>' +
+                    '<div class="history-amount">+' + chfExact(d.amount) + '</div>' +
+                    '<div class="history-actions">' +
+                        '<button type="button" class="icon-btn-sm" title="' + t("history.edit") + '" onclick="editTransaction(' + d.id + ')">✎</button>' +
+                        '<button type="button" class="icon-btn-sm danger" title="' + t("history.delete") + '" onclick="deleteTransaction(' + d.id + ')">🗑</button>' +
+                    '</div>' +
+                    '</li>';
+            });
+            html += '</ul>';
+
+            if (deposits.length > HISTORY_PREVIEW_COUNT) {
+                html += '<button type="button" class="history-more" onclick="toggleHistoryAll(' + goal.id + ')">' +
+                    (showAll ? t("history.showLess") : tf("history.showAll", { n: deposits.length })) +
+                    '</button>';
+            }
+        }
+    }
+
+    html += '</div>';
+    return html;
 }
 
 function deleteAccount(id) {

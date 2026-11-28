@@ -260,30 +260,57 @@
                     <button type="button" class="secondary" data-i18n="editGoal.cancel" onclick="closeEditModal()">Abbrechen</button>
                 </div>
             </form>
-
-            <hr style="margin: 20px 0; border: none; border-top: 1px solid var(--border);">
-            <h4 style="margin-top: 0; font-size: 14px; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;" data-i18n="editGoal.transactions">Transaktionen</h4>
-            <div id="transactions-list" style="font-size: 12px;"></div>
         </div>
     </div>
 
     <!-- Deposit Modal -->
     <div id="deposit-modal" class="modal hidden">
-        <div class="modal-content">
-            <h3><span data-i18n="deposit.title">Einzahlung für</span> <span id="deposit-goal-name"></span></h3>
-            <div id="deposit-buttons" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;"></div>
-            <form id="deposit-form">
-                <div class="full">
-                    <label for="deposit-amount" data-i18n="deposit.amount">Freibetrag (CHF)</label>
-                    <input type="number" id="deposit-amount" data-i18n-placeholder="deposit.amountPlaceholder" placeholder="Beliebiger Betrag" min="0" step="0.01" required>
+        <div class="modal-content deposit-modal">
+            <div class="deposit-head">
+                <span id="deposit-goal-icon" class="deposit-icon"></span>
+                <div class="deposit-head-text">
+                    <div class="deposit-kicker" data-i18n="deposit.title">Einzahlung für</div>
+                    <h3 id="deposit-goal-name"></h3>
                 </div>
-                <div class="full">
-                    <label for="deposit-comment" data-i18n="deposit.comment">Kommentar (optional)</label>
-                    <input type="text" id="deposit-comment" data-i18n-placeholder="deposit.commentPlaceholder" placeholder="z.B. Gehalt, Bonus, Geschenk..." style="padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 14px; color: var(--ink); background: rgba(30, 41, 59, 0.7);">
+                <button type="button" class="modal-close" onclick="closeDepositModal()" aria-label="Close">✕</button>
+            </div>
+
+            <div class="deposit-current">
+                <div class="deposit-current-row">
+                    <span data-i18n="deposit.currentState">Aktueller Stand</span>
+                    <strong id="deposit-current-value"></strong>
                 </div>
-                <div class="full modal-actions">
-                    <button type="submit" class="primary" data-i18n="deposit.save">Einzahlen</button>
+                <div class="bar"><span id="deposit-current-bar"></span></div>
+            </div>
+
+            <form id="deposit-form" class="deposit-form">
+                <div>
+                    <label for="deposit-amount" data-i18n="deposit.amount">Betrag (CHF)</label>
+                    <div class="deposit-amount-wrap">
+                        <input type="number" id="deposit-amount" inputmode="decimal" min="0.01" step="0.01" placeholder="0" required>
+                        <span class="deposit-currency">CHF</span>
+                    </div>
+                </div>
+
+                <div id="deposit-buttons" class="deposit-chips"></div>
+
+                <div class="deposit-row">
+                    <div>
+                        <label for="deposit-date" data-i18n="deposit.date">Datum</label>
+                        <input type="date" id="deposit-date" required>
+                    </div>
+                    <div>
+                        <label for="deposit-comment" data-i18n="deposit.comment">Bemerkung (optional)</label>
+                        <input type="text" id="deposit-comment" maxlength="80" data-i18n-placeholder="deposit.commentPlaceholder" placeholder="z.B. Gehalt, Bonus, Geschenk...">
+                    </div>
+                </div>
+
+                <div id="deposit-preview" class="deposit-preview hidden"></div>
+                <div id="deposit-warning" class="deposit-warning hidden"></div>
+
+                <div class="modal-actions deposit-actions">
                     <button type="button" class="secondary" data-i18n="deposit.cancel" onclick="closeDepositModal()">Abbrechen</button>
+                    <button type="submit" class="primary" id="deposit-submit"></button>
                 </div>
             </form>
         </div>
@@ -405,7 +432,7 @@
         </div>
     </div>
 
-    <!-- Transaction Edit Modal -->
+    <!-- Deposit edit modal -->
     <div id="trans-edit-modal" class="modal hidden">
         <div class="modal-content">
             <h3 data-i18n="transEdit.title">Transaktion bearbeiten</h3>
@@ -417,6 +444,10 @@
                 <div class="full">
                     <label for="trans-edit-amount" data-i18n="transEdit.amount">Betrag (CHF)</label>
                     <input type="number" id="trans-edit-amount" min="0.01" step="0.01" required>
+                </div>
+                <div class="full">
+                    <label for="trans-edit-comment" data-i18n="transEdit.comment">Bemerkung</label>
+                    <input type="text" id="trans-edit-comment" maxlength="80">
                 </div>
                 <div class="full modal-actions">
                     <button type="submit" class="primary" data-i18n="transEdit.save">Speichern</button>
