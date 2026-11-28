@@ -11,7 +11,6 @@ let depositingGoalId = null;
 let editingAccountId = null;
 let editingTransactionGoalId = null;
 let editingDepositId = null; // id of the deposit in the edit dialog
-let draggedGoalId = null;
 let prognoseGoalId = null;
 let prognoseEditMonth = null;
 let prognoseMonthlyOverrides = {}; // { monthIndex: amount }
@@ -21,10 +20,7 @@ let expandedDates = {}; // { goalId: true/false }
 let expandedHistory = {}; // { goalId: true/false } - deposit history opened
 let showAllHistory = {}; // { goalId: true/false } - show all deposits instead of the latest few
 const HISTORY_PREVIEW_COUNT = 5;
-let sortMode = "manual";
-let goalViewMode = "normal";
-let selectedCategory = "";
-let dragModeEnabled = false;
+let goalViewMode = "timeline"; // timeline | cards | list (desktop only, mobile always shows cards)
 let availableMoney = 0;
 let maxMoney = 0;
 let currentLanguage = "de";
@@ -292,6 +288,42 @@ const translations = {
         "history.delete": "Einzahlung löschen",
         "history.deleteConfirm": "Einzahlung vom {date} ({amount}) wirklich löschen?",
         "history.amountInvalid": "Betrag muss grösser als 0 sein!",
+        // Goals view (timeline / cards / detail panel)
+        "nav.short.goals": "Ziele",
+        "nav.short.accounts": "Konten",
+        "nav.short.new": "Neu",
+        "nav.short.dashboard": "Dashboard",
+        "nav.short.more": "Mehr",
+        "myGoals.subtitle": "Plane über die Zeit – klicke ein Ziel für Details",
+        "view.cards": "Karten",
+        "view.list": "Liste",
+        "view.timeline": "Zeitstrahl",
+        "filter.active": "Alle aktiven",
+        "filter.activeShort": "Aktiv",
+        "filter.dated": "Mit Zieldatum",
+        "filter.reachedOne": "{name} erreicht",
+        "filter.reachedMany": "{n} erreicht",
+        "tl.today": "Heute",
+        "legend.saved": "gespart",
+        "legend.open": "noch offen",
+        "legend.reach": "voraussichtlich erreicht",
+        "detail.forecast": "Prognose",
+        "detail.targetDate": "Zieldatum",
+        "detail.rate": "Rate",
+        "detail.needed": "Nötig",
+        "detail.of": "von {amount}",
+        "detail.until": "bis {date}",
+        "detail.targetAt": "Ziel {date}",
+        "detail.startsAt": "Start {date}",
+        "detail.reached": "erreicht",
+        "detail.noRate": "ohne Monatsrate",
+        "detail.overdue": "überfällig",
+        "detail.total": "Total",
+        "detail.totalOf": "{pct} % von {amount}",
+        "detail.emptyFilter": "Keine Ziele für diesen Filter.",
+        "tip.catchUp": "Tipp: Mit {amount}/Monat bist du pünktlich zum Zieldatum.",
+        "tip.onTrack": "Du bist auf Kurs – die Rate reicht bis zum Zieldatum.",
+        "tip.pastDeadline": "Das Zieldatum ist vorbei – passe Zieldatum oder Rate an.",
 
         // Dynamic messages
         "msg.today": "(heute)",
@@ -575,6 +607,42 @@ const translations = {
         "history.delete": "Delete deposit",
         "history.deleteConfirm": "Really delete the deposit from {date} ({amount})?",
         "history.amountInvalid": "Amount must be greater than 0!",
+        // Goals view (timeline / cards / detail panel)
+        "nav.short.goals": "Goals",
+        "nav.short.accounts": "Accounts",
+        "nav.short.new": "New",
+        "nav.short.dashboard": "Dashboard",
+        "nav.short.more": "More",
+        "myGoals.subtitle": "Plan over time – click a goal for details",
+        "view.cards": "Cards",
+        "view.list": "List",
+        "view.timeline": "Timeline",
+        "filter.active": "All active",
+        "filter.activeShort": "Active",
+        "filter.dated": "With target date",
+        "filter.reachedOne": "{name} reached",
+        "filter.reachedMany": "{n} reached",
+        "tl.today": "Today",
+        "legend.saved": "saved",
+        "legend.open": "remaining",
+        "legend.reach": "expected to be reached",
+        "detail.forecast": "Forecast",
+        "detail.targetDate": "Target date",
+        "detail.rate": "Rate",
+        "detail.needed": "Needed",
+        "detail.of": "of {amount}",
+        "detail.until": "until {date}",
+        "detail.targetAt": "target {date}",
+        "detail.startsAt": "Starts {date}",
+        "detail.reached": "reached",
+        "detail.noRate": "no monthly rate",
+        "detail.overdue": "overdue",
+        "detail.total": "Total",
+        "detail.totalOf": "{pct} % of {amount}",
+        "detail.emptyFilter": "No goals for this filter.",
+        "tip.catchUp": "Tip: with {amount}/month you will be on time.",
+        "tip.onTrack": "You are on track – the rate is enough for the target date.",
+        "tip.pastDeadline": "The target date has passed – adjust the date or the rate.",
 
         // Dynamic messages
         "msg.today": "(today)",
@@ -856,6 +924,42 @@ const translations = {
         "history.delete": "Supprimer le versement",
         "history.deleteConfirm": "Supprimer vraiment le versement du {date} ({amount}) ?",
         "history.amountInvalid": "Le montant doit être supérieur à 0 !",
+        // Goals view (timeline / cards / detail panel)
+        "nav.short.goals": "Objectifs",
+        "nav.short.accounts": "Comptes",
+        "nav.short.new": "Nouveau",
+        "nav.short.dashboard": "Tableau",
+        "nav.short.more": "Plus",
+        "myGoals.subtitle": "Planifie dans le temps – clique sur un objectif pour les détails",
+        "view.cards": "Cartes",
+        "view.list": "Liste",
+        "view.timeline": "Chronologie",
+        "filter.active": "Tous actifs",
+        "filter.activeShort": "Actifs",
+        "filter.dated": "Avec date cible",
+        "filter.reachedOne": "{name} atteint",
+        "filter.reachedMany": "{n} atteints",
+        "tl.today": "Aujourd'hui",
+        "legend.saved": "épargné",
+        "legend.open": "restant",
+        "legend.reach": "atteint prévu",
+        "detail.forecast": "Prévision",
+        "detail.targetDate": "Date cible",
+        "detail.rate": "Mensualité",
+        "detail.needed": "Nécessaire",
+        "detail.of": "sur {amount}",
+        "detail.until": "jusqu'à {date}",
+        "detail.targetAt": "objectif {date}",
+        "detail.startsAt": "Début {date}",
+        "detail.reached": "atteint",
+        "detail.noRate": "sans mensualité",
+        "detail.overdue": "en retard",
+        "detail.total": "Total",
+        "detail.totalOf": "{pct} % de {amount}",
+        "detail.emptyFilter": "Aucun objectif pour ce filtre.",
+        "tip.catchUp": "Astuce : avec {amount}/mois tu seras à l'heure.",
+        "tip.onTrack": "Tu es dans les temps – la mensualité suffit.",
+        "tip.pastDeadline": "La date cible est dépassée – ajuste la date ou la mensualité.",
 
         // Dynamic messages
         "msg.today": "(aujourd'hui)",
@@ -1335,7 +1439,9 @@ function openDepositModal(id) {
         return;
     }
 
-    document.getElementById("deposit-goal-icon").textContent = goal.icon || "💰";
+    const iconEl = document.getElementById("deposit-goal-icon");
+    iconEl.innerHTML = goalIconSvg(goal);
+    iconEl.style.setProperty("--gc", goalColor(goal));
     document.getElementById("deposit-goal-name").textContent = goal.name;
 
     const saved = savedForGoal(goal.id);
@@ -1400,6 +1506,8 @@ function updateDepositPreview() {
     const newSaved = saved + amount;
     const pct = goal.target > 0 ? (newSaved / goal.target) * 100 : 0;
     const availableAfter = availableMoney - amount;
+    // Available money is only shown/checked once a budget has been set
+    const tracksAvailable = maxMoney > 0;
 
     preview.innerHTML =
         '<div class="deposit-preview-row">' +
@@ -1407,14 +1515,16 @@ function updateDepositPreview() {
             '<strong>' + chf(newSaved) + ' / ' + chf(goal.target) + ' <em>(' + Math.round(pct) + '%)</em></strong>' +
         '</div>' +
         '<div class="bar"><span style="width:' + Math.min(pct, 100) + '%"></span></div>' +
-        '<div class="deposit-preview-row deposit-preview-sub">' +
-            '<span>' + t("deposit.availableAfter") + '</span>' +
-            '<span class="' + (availableAfter < 0 ? "negative" : "") + '">' + chf(availableAfter) + '</span>' +
-        '</div>' +
+        (tracksAvailable
+            ? '<div class="deposit-preview-row deposit-preview-sub">' +
+                '<span>' + t("deposit.availableAfter") + '</span>' +
+                '<span class="' + (availableAfter < 0 ? "negative" : "") + '">' + chf(availableAfter) + '</span>' +
+              '</div>'
+            : '') +
         (saved < goal.target && newSaved >= goal.target ? '<div class="deposit-preview-goal">' + t("deposit.reachesGoal") + '</div>' : '');
     preview.classList.remove("hidden");
 
-    if (amount > availableMoney) {
+    if (tracksAvailable && amount > availableMoney) {
         warning.textContent = "⚠️ " + tf("deposit.warnExceeds", { available: chf(availableMoney) });
         warning.classList.remove("hidden");
     } else {
@@ -1870,69 +1980,6 @@ function depositMonthly(goalId) {
     }
 }
 
-/* =========================================================
-   4. SORTING
-   ========================================================= */
-function getSortedGoals() {
-    let sorted = [...goals];
-
-    // Filter by category
-    if (selectedCategory) {
-        sorted = sorted.filter(g => g.category === selectedCategory);
-    }
-
-    if (sortMode === "progress") {
-        sorted.sort((a, b) => {
-            const savedA = savedForGoal(a.id);
-            const savedB = savedForGoal(b.id);
-            const pctA = a.target > 0 ? (savedA / a.target) * 100 : 0;
-            const pctB = b.target > 0 ? (savedB / b.target) * 100 : 0;
-            return pctB - pctA;
-        });
-    } else if (sortMode === "date") {
-        sorted.sort((a, b) => {
-            const savedA = savedForGoal(a.id);
-            const savedB = savedForGoal(b.id);
-            const dateA = getReachDate(a, savedA);
-            const dateB = getReachDate(b, savedB);
-            return dateA.getTime() - dateB.getTime();
-        });
-    }
-
-    return sorted;
-}
-
-/* =========================================================
-   5. RENDERING (build the page from the data)
-   ========================================================= */
-function updateCategoryFilter() {
-    const filterSelect = document.getElementById("filter-category");
-    const currentValue = filterSelect.value;
-
-    // Collect all unique categories from the goals
-    const categories = new Set();
-    goals.forEach(g => {
-        if (g.category) {
-            categories.add(g.category);
-        }
-    });
-
-    // Sort the categories
-    const sortedCategories = Array.from(categories).sort();
-
-    // Fill the dropdown
-    filterSelect.innerHTML = '<option value="">' + t("myGoals.categoryAll") + '</option>';
-    sortedCategories.forEach(cat => {
-        const opt = document.createElement("option");
-        opt.value = cat;
-        opt.textContent = cat.charAt(0).toUpperCase() + cat.slice(1);
-        filterSelect.appendChild(opt);
-    });
-
-    // Keep the selected value
-    filterSelect.value = currentValue;
-}
-
 function updateAccountSelect() {
     const accountSelect = document.getElementById("g-account-select");
     const currentValue = accountSelect.value;
@@ -1971,146 +2018,13 @@ function render() {
         updateAvailableMoneyDisplay();
     }
 
-    updateCategoryFilter();
     updateAccountSelect();
 
-    const goalList = document.getElementById("goal-list");
     const accountList = document.getElementById("account-list");
     const goalSelect = document.getElementById("a-goal");
 
-    /* ---- Goals ---- */
-    goalList.innerHTML = "";
-    if (goals.length === 0) {
-        goalList.innerHTML = '<p class="empty">' + t("empty.noGoals") + '</p>';
-    }
-
-    const sortedGoals = getSortedGoals();
-
-    if (goalViewMode === "list") {
-        // List view - compact with progress bar
-        sortedGoals.forEach(goal => {
-            const saved = savedForGoal(goal.id);
-            let prozent = goal.target > 0 ? (saved / goal.target) * 100 : 0;
-            if (prozent > 100) prozent = 100;
-
-            const reachDate = getReachDate(goal, saved);
-            const reachMonth = reachDate.toLocaleDateString("de-CH", { month: "short", year: "numeric" });
-
-            const div = document.createElement("div");
-            div.style.cssText = "padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 12px;";
-            div.innerHTML =
-                '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">' +
-                '<span style="flex: 1; display: flex; align-items: center; gap: 6px;">' +
-                (goal.icon ? '<span style="font-size: 16px;">' + goal.icon + '</span>' : '') +
-                '<span>' + goal.name + '</span>' +
-                '</span>' +
-                '<span style="color: var(--muted); font-size: 10px; margin-right: 8px;">' + chf(saved) + ' / ' + chf(goal.target) + '</span>' +
-                '<span style="color: var(--accent); font-weight: 700; font-size: 12px; min-width: 28px; text-align: right;">' + Math.round(prozent) + '%</span>' +
-                '</div>' +
-                '<div style="display: flex; gap: 8px; align-items: center; margin-bottom: 4px;">' +
-                '<div style="width: 100%; height: 4px; background: var(--track); border-radius: 2px; overflow: hidden;">' +
-                '<div style="height: 100%; background: linear-gradient(90deg, var(--accent) 0%, var(--accent-dark) 100%); width: ' + prozent + '%;"></div>' +
-                '</div>' +
-                '<span style="color: var(--muted); font-size: 10px; white-space: nowrap;">📅 ' + reachMonth + '</span>' +
-                '</div>';
-            goalList.appendChild(div);
-        });
-    } else {
-        // Detail view - with all details
-        sortedGoals.forEach(goal => {
-            const saved = savedForGoal(goal.id);
-            let prozent = goal.target > 0 ? (saved / goal.target) * 100 : 0;
-            if (prozent > 100) prozent = 100;
-            const fertig = saved >= goal.target;
-            const isActive = isGoalActive(goal);
-
-            const div = document.createElement("div");
-            div.className = "goal" + (fertig ? " done" : "") + (!isActive ? " inactive" : "");
-            div.draggable = true;
-            div.dataset.goalId = goal.id;
-
-            const tagsHtml = goal.tags && goal.tags.length > 0
-                ? goal.tags.map(t => '<span style="display: inline-block; background: rgba(14, 165, 233, 0.2); color: var(--accent); padding: 2px 8px; border-radius: 12px; font-size: 10px; font-weight: 600; margin-left: 4px;">' + t + '</span>').join('')
-                : '';
-
-            const isExpanded = expandedNotes[goal.id] || false;
-            const notesHtml = goal.notes
-                ? '<div style="margin-top: 8px; padding: 8px; background: rgba(71, 85, 105, 0.2); border-radius: 6px; font-size: 11px; color: var(--muted); line-height: 1.4; cursor: pointer;" onclick="toggleNotes(' + goal.id + ')">' +
-                  (isExpanded
-                    ? '💬 ' + goal.notes + '<div style="font-size: 10px; margin-top: 4px; color: var(--accent);">▼ ' + t("goal.hideNotes") + '</div>'
-                    : '<span style="color: var(--accent); font-weight: 600;">▶ ' + t("goal.showNotes") + '</span>'
-                  ) +
-                  '</div>'
-                : '';
-
-            const goalAccounts = accounts.filter(acc => acc.goalId === goal.id);
-            const accountsHtml = goalAccounts.length > 0
-                ? '<div style="margin-top: 6px; font-size: 11px; color: var(--muted);">🏦 ' + goalAccounts.map(acc => acc.name).join(', ') + '</div>'
-                : '';
-
-            // Show the start date if the goal is in the future or has just become active
-            let statusHtml = '';
-            if (shouldShowStartDateIcon(goal)) {
-                const startDate = new Date(goal.startDate);
-                const locale = currentLanguage === "en" ? "en-US" : currentLanguage === "fr" ? "fr-FR" : "de-DE";
-                const formattedDate = startDate.toLocaleDateString(locale, { month: "short", year: "numeric" });
-                statusHtml = '<span style="font-size: 11px; color: var(--warning); background: rgba(234, 179, 8, 0.2); padding: 2px 8px; border-radius: 8px; margin-left: 4px;">⏳ ' + t("msg.startFrom") + ' ' + formattedDate + '</span>';
-            }
-
-            div.innerHTML =
-                '<div class="goal-top">' +
-                '<div style="display: flex; align-items: center; flex: 1; flex-wrap: wrap; gap: 4px;">' +
-                (goal.icon ? '<span style="font-size: 18px; margin-right: 4px;">' + goal.icon + '</span>' : '') +
-                '<span class="goal-name">' + goal.name + '</span>' +
-                (goalAccounts.length > 0 ? '<span style="font-size: 11px; color: var(--muted); background: rgba(71, 85, 105, 0.2); padding: 2px 8px; border-radius: 8px; margin-left: 4px;">🏦 ' + goalAccounts.map(acc => acc.name).join(', ') + '</span>' : '') +
-                statusHtml +
-                tagsHtml +
-                '</div>' +
-                '<span class="goal-pct">' + Math.round(prozent) + ' %</span>' +
-                '</div>' +
-                '<div class="goal-amounts">' + chf(saved) + ' ' + t("msg.from") + ' ' + chf(goal.target) + '</div>' +
-                '<div class="bar"><span style="width:' + prozent + '%"></span></div>' +
-                '<div class="goal-foot">' +
-                '<span>' + chf(goal.monthly) + ' ' + t("goal.perMonth") + '</span>' +
-                '<span class="reach">' + reachText(goal, saved) + '</span>' +
-                '</div>' +
-                (goal.targetDate ? (function() {
-                    const isDateExpanded = expandedDates[goal.id] || false;
-                    const req = requiredMonthly(goal, saved);
-                    let dateInfo = '<div style="margin-top: 8px; padding: 8px; background: rgba(71, 85, 105, 0.2); border-radius: 6px; font-size: 11px; color: var(--muted); line-height: 1.4; cursor: pointer;" onclick="toggleDate(' + goal.id + ')">';
-
-                    if (isDateExpanded) {
-                        let dateText = formatDate(goal.targetDate);
-                        if (req !== null) {
-                            dateText += ' (' + chf(req) + t("goal.monthlyNeeded") + ')';
-                        } else {
-                            dateText += ' (' + t("goal.pastDeadline") + ')';
-                        }
-                        dateInfo += '📅 ' + dateText + '<div style="font-size: 10px; margin-top: 4px; color: var(--accent);">▼ ' + t("goal.hideDate") + '</div>';
-                    } else {
-                        dateInfo += '<span style="color: var(--accent); font-weight: 600;">▶ ' + t("goal.showDate") + '</span>';
-                    }
-
-                    dateInfo += '</div>';
-                    return dateInfo;
-                })() : '') +
-                notesHtml +
-                renderHistoryHtml(goal) +
-                '<div class="goal-actions">' +
-                '<button class="action-btn" onclick="openDepositModal(' + goal.id + ')" ' + (!isActive ? 'disabled style="opacity: 0.5; cursor: not-allowed;"' : '') + '>' + t("goal.deposit") + '</button>' +
-                (goal.monthly > 0 ? '<button class="action-btn" style="padding: 6px 10px; font-size: 11px; background: rgba(16, 185, 129, 0.1); border: 1px solid var(--success); color: var(--success);" title="' + t("goal.monthly") + '" onclick="depositMonthly(' + goal.id + ')" ' + (!isActive ? 'disabled style="opacity: 0.5; cursor: not-allowed;"' : '') + '>' + chf(goal.monthly) + '</button>' : '') +
-                '<button class="del" style="padding: 4px 6px; font-size: 10px;" title="' + t("goal.forecast") + '" onclick="openPrognoseModal(' + goal.id + ')">📈</button>' +
-                '<button class="del" style="padding: 4px 6px; font-size: 10px;" title="' + t("goal.edit") + '" onclick="openEditModal(' + goal.id + ')">✎</button>' +
-                '<button class="del" style="padding: 4px 6px; font-size: 10px;" title="' + t("goal.delete") + '" onclick="deleteGoal(' + goal.id + ')">🗑</button>' +
-                '</div>';
-            goalList.appendChild(div);
-        });
-    }
-
-    // Enable drag and drop only in the detail view
-    if (goalViewMode === "normal") {
-        setupDragAndDrop();
-    }
+    /* ---- Goals (see goals-view.js) ---- */
+    renderGoalsView();
 
     /* ---- Fill the goal dropdown in the account form ---- */
     goalSelect.innerHTML = '<option value="">' + t("goal.selectGoal") + '</option>';
@@ -2237,9 +2151,8 @@ function switchTab(tabName) {
     document.getElementById("tab-" + tabName).classList.remove("hidden");
 
     document.querySelectorAll(".nav-btn").forEach(btn => {
-        btn.classList.remove("active");
+        btn.classList.toggle("active", btn.dataset.tab === tabName);
     });
-    document.querySelector(`[data-tab="${tabName}"]`).classList.add("active");
 
     localStorage.setItem("currentTab", tabName);
 }
@@ -2299,16 +2212,6 @@ function updatePageText() {
     document.querySelectorAll("[data-i18n-placeholder]").forEach(el => {
         const key = el.dataset.i18nPlaceholder;
         el.placeholder = t(key);
-    });
-
-    // Navigation Labels
-    document.querySelectorAll(".nav-label").forEach(label => {
-        const parent = label.parentElement;
-        if (parent?.dataset.tab === "my-goals") label.textContent = t("nav.myGoals");
-        if (parent?.dataset.tab === "new-goal") label.textContent = t("nav.newGoal");
-        if (parent?.dataset.tab === "my-accounts") label.textContent = t("nav.myAccounts");
-        if (parent?.dataset.tab === "dashboard") label.textContent = t("nav.dashboard");
-        if (parent?.dataset.tab === "settings") label.textContent = t("nav.settings");
     });
 
     // Settings Color Buttons
@@ -2427,15 +2330,6 @@ document.querySelectorAll(".nav-btn").forEach(btn => {
     });
 });
 
-document.getElementById("sort-goals").addEventListener("change", function (e) {
-    sortMode = e.target.value;
-    render();
-});
-
-document.getElementById("filter-category").addEventListener("change", function (e) {
-    selectedCategory = e.target.value;
-    render();
-});
 
 const availableMoneyInput = document.getElementById("available-money");
 if (availableMoneyInput) {
@@ -2466,7 +2360,7 @@ function selectIcon(icon, btn) {
     // Visual feedback: highlight the selected button
     document.querySelectorAll(".icon-btn").forEach(b => {
         b.style.borderColor = "var(--border)";
-        b.style.background = "rgba(30, 41, 59, 0.7)";
+        b.style.background = "var(--surface-2)";
     });
     btn.style.borderColor = "var(--accent)";
     btn.style.background = "rgba(14, 165, 233, 0.2)";
@@ -2479,7 +2373,7 @@ function selectEditIcon(icon, btn) {
     // Visual feedback: highlight the selected button
     document.querySelectorAll(".icon-btn-edit").forEach(b => {
         b.style.borderColor = "var(--border)";
-        b.style.background = "rgba(30, 41, 59, 0.7)";
+        b.style.background = "var(--surface-2)";
     });
     btn.style.borderColor = "var(--accent)";
     btn.style.background = "rgba(14, 165, 233, 0.2)";
@@ -2692,113 +2586,6 @@ function deleteGoal(id) {
     }
 }
 
-let touchStartElement = null;
-
-function setupDragAndDrop() {
-    const goalList = document.getElementById("goal-list");
-    const goalDivs = goalList.querySelectorAll(".goal");
-
-    // Add or remove the drag-mode-active class depending on dragModeEnabled
-    if (dragModeEnabled) {
-        goalDivs.forEach(div => div.classList.add("drag-mode-active"));
-    } else {
-        goalDivs.forEach(div => div.classList.remove("drag-mode-active"));
-    }
-
-    goalDivs.forEach(div => {
-        // Desktop drag and drop
-        div.addEventListener("dragstart", (e) => {
-            if (!dragModeEnabled) return;
-            draggedGoalId = Number(div.dataset.goalId);
-            div.style.opacity = "0.5";
-            e.dataTransfer.effectAllowed = "move";
-        });
-
-        div.addEventListener("dragend", (e) => {
-            div.style.opacity = "1";
-            draggedGoalId = null;
-        });
-
-        div.addEventListener("dragover", (e) => {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = "move";
-            div.style.borderTop = "3px solid var(--accent)";
-        });
-
-        div.addEventListener("dragleave", (e) => {
-            div.style.borderTop = "none";
-        });
-
-        div.addEventListener("drop", (e) => {
-            e.preventDefault();
-            div.style.borderTop = "none";
-
-            if (draggedGoalId && draggedGoalId !== Number(div.dataset.goalId)) {
-                const draggedIndex = goals.findIndex(g => g.id === draggedGoalId);
-                const targetIndex = goals.findIndex(g => g.id === Number(div.dataset.goalId));
-
-                if (draggedIndex > -1 && targetIndex > -1) {
-                    const draggedGoal = goals[draggedIndex];
-                    goals.splice(draggedIndex, 1);
-                    goals.splice(targetIndex, 0, draggedGoal);
-                    save();
-                    render();
-                }
-            }
-        });
-
-        // Touch events for mobile
-        div.addEventListener("touchstart", (e) => {
-            if (!dragModeEnabled) return;
-            const isButton = e.target.closest("button");
-            if (isButton) return;
-
-            touchStartElement = div;
-            draggedGoalId = Number(div.dataset.goalId);
-            div.style.opacity = "0.5";
-        }, { passive: false });
-    });
-
-    // Global touch events to block scrolling (only while drag mode is active)
-    document.addEventListener("touchmove", (e) => {
-        if (dragModeEnabled && draggedGoalId !== null) {
-            e.preventDefault();
-        }
-    }, { passive: false });
-
-    document.addEventListener("touchend", (e) => {
-        if (!touchStartElement || draggedGoalId === null) {
-            draggedGoalId = null;
-            touchStartElement = null;
-            return;
-        }
-
-        const touch = e.changedTouches[0];
-        const element = document.elementFromPoint(touch.clientX, touch.clientY);
-        const targetDiv = element?.closest(".goal");
-
-        if (targetDiv && targetDiv !== touchStartElement) {
-            const targetId = Number(targetDiv.dataset.goalId);
-            if (draggedGoalId !== targetId) {
-                const draggedIndex = goals.findIndex(g => g.id === draggedGoalId);
-                const targetIndex = goals.findIndex(g => g.id === targetId);
-
-                if (draggedIndex > -1 && targetIndex > -1) {
-                    const draggedGoal = goals[draggedIndex];
-                    goals.splice(draggedIndex, 1);
-                    goals.splice(targetIndex, 0, draggedGoal);
-                    save();
-                    render();
-                }
-            }
-        }
-
-        if (touchStartElement) touchStartElement.style.opacity = "1";
-        draggedGoalId = null;
-        touchStartElement = null;
-    }, { passive: false });
-}
-
 /* Open the edit dialog for a single deposit (identified by its id) */
 function editTransaction(depositId) {
     const found = findDeposit(depositId);
@@ -2901,46 +2688,6 @@ function deleteAccount(id) {
     accounts = accounts.filter(a => a.id !== id);
     save();
     render();
-}
-
-function switchGoalView(mode) {
-    goalViewMode = mode;
-    localStorage.setItem("goalViewMode", mode);
-
-    const normalBtn = document.getElementById("view-normal-btn");
-    const listBtn = document.getElementById("view-list-btn");
-
-    if (mode === "normal") {
-        normalBtn.style.background = "var(--accent)";
-        normalBtn.style.color = "white";
-        listBtn.style.background = "transparent";
-        listBtn.style.color = "var(--muted)";
-    } else {
-        normalBtn.style.background = "transparent";
-        normalBtn.style.color = "var(--muted)";
-        listBtn.style.background = "var(--accent)";
-        listBtn.style.color = "white";
-    }
-
-    render();
-}
-
-function toggleDragMode() {
-    dragModeEnabled = !dragModeEnabled;
-    const btn = document.getElementById("drag-mode-btn");
-    const goals = document.querySelectorAll(".goal");
-
-    if (dragModeEnabled) {
-        btn.style.background = "var(--accent)";
-        btn.style.color = "white";
-        btn.textContent = "🔓";
-        goals.forEach(g => g.classList.add("drag-mode-active"));
-    } else {
-        btn.style.background = "transparent";
-        btn.style.color = "var(--muted)";
-        btn.textContent = "🔒";
-        goals.forEach(g => g.classList.remove("drag-mode-active"));
-    }
 }
 
 function renderDashboard() {
@@ -3099,13 +2846,16 @@ render();
 // Load the saved settings on startup
 const savedColor = localStorage.getItem("color") || "blue";
 const savedTheme = localStorage.getItem("theme") || "dark";
-const savedViewMode = localStorage.getItem("goalViewMode") || "normal";
+const savedViewMode = localStorage.getItem("goalViewMode") || "timeline";
 const savedLanguage = localStorage.getItem("language") || "de";
 document.documentElement.setAttribute("data-color", savedColor);
 document.documentElement.setAttribute("data-theme", savedTheme);
 
 currentLanguage = savedLanguage;
-goalViewMode = savedViewMode;
+goalViewMode = normalizeViewMode(savedViewMode);
+
+// Draw the line icons of the navigation
+renderStaticIcons();
 
 // Translate texts immediately
 updatePageText();
@@ -3118,9 +2868,3 @@ switchTab(savedTab);
 updateColorButtons();
 updateThemeButtons();
 updateLanguageButtons();
-
-// Update the view mode buttons
-if (document.getElementById("view-normal-btn")) {
-    document.getElementById("view-normal-btn").classList.toggle("active", savedViewMode === "normal");
-    document.getElementById("view-list-btn").classList.toggle("active", savedViewMode === "list");
-}

@@ -6,6 +6,9 @@ money sits on. The UI is available in German, English and French.
 
 ## Features
 
+- Desktop layout with sidebar, goal timeline ("Zeitstrahl"), card and list views and a detail panel per goal
+- Mobile layout with expandable goal cards, filter chips and bottom navigation
+- Forecast vs. needed monthly rate per goal with a hint whether the target date is reachable
 - Goals with target amount, monthly rate, start and target date, category, tags, notes and icon
 - Deposit dialog with quick amounts, date (backdating possible), note and a live preview of the new balance
 - Collapsible deposit history on every goal card (date, amount, note; edit and delete in place)
@@ -52,6 +55,8 @@ are relative to today.
 |---------------|-------------------------------------------------|
 | `index.html`  | Markup of all tabs and dialogs                  |
 | `index.js`    | App logic, rendering and translations           |
+| `goals-view.js` | "My goals" view: timeline, cards, list, detail panel |
+| `icons.js`    | Inline SVG line icons                           |
 | `styles.css`  | Styles                                          |
 | `server.js`   | Express server: static files + `/api/data`      |
 | `seed.js`     | Sample data generator                           |

@@ -114,7 +114,7 @@ function buildSeedData() {
         monthly: 375,
         targetDate: monthEnd(-1),
         category: 'steuern',
-        icon: '💰'
+        icon: '📄'
     }, 'Privatkonto', monthlyDeposits(8, 375, { dayOfMonth: 1, comment: 'Dauerauftrag' }));
 
     // 5) Goal without a monthly rate, only irregular deposits
