@@ -22,7 +22,7 @@ function startGoalForm(goalId) {
     const values = goal ? {
         name: goal.name, icon: goal.icon || "target", target: goal.target || "", initial: "",
         monthly: goal.monthly || "", targetDate: goal.targetDate || "",
-        startDate: goal.startDate ? goal.startDate.slice(0, 7) : "",
+        startDate: goal.startDate || "",
         accountId: goal.accountId, category: goal.category || "", tags: [...(goal.tags || [])], notes: goal.notes || ""
     } : emptyGoalValues();
     goalFormState = { goalId: goal ? goal.id : null, step: 1, values, errors: {}, addingTag: false };
@@ -40,7 +40,7 @@ function goalDraft() {
     const v = goalFormState.values;
     const target = Number(v.target) || 0;
     const initial = goalFormState.goalId ? savedForGoal(goalFormState.goalId) : Number(v.initial) || 0;
-    const start = v.startDate ? new Date(v.startDate + "-01T12:00:00") : null;
+    const start = v.startDate ? parseIso(v.startDate) : null;
     const startMonth = monthStart(start && start > new Date() ? start : new Date());
     const targetDate = v.targetDate ? parseIso(v.targetDate) : null;
 
@@ -128,7 +128,7 @@ function renderGoalForm() {
                     (editing ? '' : '<div class="field gf-extra-row sm-only-block"><label for="gf-initial-m">' + t("form.initial") + '</label>' +
                         '<div class="input-suffix"><input type="number" id="gf-initial-m" min="0" step="1" value="' + escapeHtml(v.initial) + '" placeholder="0" oninput="setGoalFormValue(\'initial\', this.value)"><span>' + currency + '</span></div></div>') +
                     '<div class="field gf-extra-row"><label for="gf-startDate">' + t("form.startDate") + '</label>' +
-                        '<input type="month" id="gf-startDate" value="' + escapeHtml(v.startDate) + '" oninput="setGoalFormValue(\'startDate\', this.value)"></div>' +
+                        '<input type="date" id="gf-startDate" value="' + escapeHtml(v.startDate) + '" oninput="setGoalFormValue(\'startDate\', this.value)"></div>' +
                     '<div class="field gf-extra-row"><label>' + t("form.categoryTags") + '</label><div class="chips chips-wrap">' + categoryChips + '</div><div class="chips chips-wrap gf-tags">' + tagChips + '</div></div>' +
                     '<div class="field gf-extra-row"><label for="gf-notes">' + t("form.notes") + '</label>' +
                         '<textarea id="gf-notes" rows="3" maxlength="500" placeholder="' + t("form.notesPlaceholder") + '" oninput="setGoalFormValue(\'notes\', this.value)">' + escapeHtml(v.notes) + '</textarea></div>' +
@@ -333,7 +333,7 @@ function submitGoalForm() {
         target: Number(v.target),
         monthly: d.monthly,
         targetDate: v.targetDate || null,
-        startDate: v.startDate ? v.startDate + "-01" : null,
+        startDate: v.startDate || null,
         accountId: v.accountId,
         category: v.category,
         tags: v.tags,

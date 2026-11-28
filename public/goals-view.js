@@ -30,13 +30,12 @@ function forecastDate(goal) {
     const saved = savedForGoal(goal.id);
     if (saved >= goal.target || !(goal.monthly > 0)) return null;
 
-    const start = monthStart(isGoalInFuture(goal) ? parseIso(goal.startDate) : new Date());
-    const overrides = goal.prognoseOverrides || {};
+    const start = planStart(goal);
     let planned = saved;
     let months = 0;
     while (planned < goal.target && months < 240) {
+        planned += plannedAmount(goal, addMonths(start, months));
         months++;
-        planned += overrides[months] || goal.monthly;
     }
     return addMonths(start, months);
 }

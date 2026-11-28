@@ -191,6 +191,34 @@ function monthKey(date) {
     return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0");
 }
 
+/* First month in which a goal's plan runs: its start month, or this month */
+function planStart(goal) {
+    return monthStart(isGoalInFuture(goal) ? parseIso(goal.startDate) : new Date());
+}
+
+/* Planned deposit of a goal in a calendar month: the forecast override for
+   that month (prognoseOverrides["YYYY-MM"], e.g. a 13th salary in December),
+   otherwise the monthly rate */
+function plannedAmount(goal, date) {
+    const override = goal.prognoseOverrides && goal.prognoseOverrides[monthKey(date)];
+    return override > 0 ? override : (goal.monthly || 0);
+}
+
+/* Older versions keyed overrides by month number counted from the current
+   month ("1" = this month), so they shifted every month. Pin them to
+   calendar months, counted from today as the best guess. */
+function normalizePrognoseOverrides(goal) {
+    const overrides = goal.prognoseOverrides;
+    if (!overrides) return;
+    const start = planStart(goal);
+    const result = {};
+    Object.entries(overrides).forEach(([key, amount]) => {
+        if (/^\d+$/.test(key)) result[monthKey(addMonths(start, Number(key) - 1))] = amount;
+        else result[key] = amount;
+    });
+    goal.prognoseOverrides = result;
+}
+
 /* ---------- 4. DATA HELPERS ---------- */
 function goalById(id) {
     return goals.find(g => g.id === id) || null;
@@ -294,6 +322,7 @@ async function loadData() {
     const data = await api("/api/data");
     accounts = data.accounts || [];
     goals = data.goals || [];
+    goals.forEach(normalizePrognoseOverrides);
     deposits = data.deposits || [];
     transfers = data.transfers || [];
 }
@@ -423,7 +452,8 @@ function fillDepositModal(goal) {
     const chips = document.getElementById("deposit-buttons");
     chips.innerHTML = "";
     const quick = [];
-    if (goal.monthly > 0) quick.push({ amount: goal.monthly, label: t("deposit.monthlyChip") + " · " + money(goal.monthly), monthly: true });
+    const rate = plannedAmount(goal, new Date());
+    if (goal.monthly > 0) quick.push({ amount: rate, label: t("deposit.monthlyChip") + " · " + money(rate), monthly: true });
     [50, 100, 200, 500, 1000].forEach(amount => quick.push({ amount, label: money(amount) }));
     quick.forEach(chip => {
         const btn = document.createElement("button");
@@ -504,11 +534,12 @@ document.getElementById("deposit-form").addEventListener("submit", e => {
     }
 });
 
-/* One click: deposit the monthly rate of a goal for today */
+/* One click: deposit the planned amount of this month (monthly rate or
+   forecast override) of a goal for today */
 function depositMonthly(goalId) {
     const goal = goalById(goalId);
     if (!goal || !(goal.monthly > 0) || !isGoalActive(goal)) return;
-    addDeposit(goalId, goal.monthly, todayIso(), "");
+    addDeposit(goalId, plannedAmount(goal, new Date()), todayIso(), "");
     save();
     render();
 }
@@ -720,16 +751,18 @@ function updatePrognose() {
     if (!goal) return;
     const saved = savedForGoal(goal.id);
     const table = document.getElementById("prognose-table");
-    const start = monthStart(isGoalInFuture(goal) ? parseIso(goal.startDate) : new Date());
+    const start = planStart(goal);
+    const draft = { ...goal, prognoseOverrides: prognoseMonthlyOverrides };
 
     let planned = saved;
     let rows = "";
     for (let month = 1; month <= 60 && planned < goal.target; month++) {
-        const amount = prognoseMonthlyOverrides[month] || goal.monthly;
+        const date = addMonths(start, month - 1);
+        const amount = plannedAmount(draft, date);
         if (!(amount > 0)) break;
         planned += amount;
         const reached = planned >= goal.target;
-        const custom = prognoseMonthlyOverrides[month] !== undefined;
+        const custom = prognoseMonthlyOverrides[monthKey(date)] !== undefined;
         rows += '<tr class="' + (reached ? 'reached' : '') + '">' +
             '<td>' + addMonths(start, month - 1).toLocaleDateString(getLocale(), { month: "long", year: "numeric" }) + '</td>' +
             '<td>' + money(Math.min(planned, goal.target)) + '</td>' +
@@ -743,10 +776,10 @@ function updatePrognose() {
 function openPrognoseEditModal(month) {
     const goal = goalById(prognoseGoalId);
     if (!goal) return;
-    prognoseEditMonth = month;
-    const start = monthStart(isGoalInFuture(goal) ? parseIso(goal.startDate) : new Date());
-    document.getElementById("prognose-edit-month").textContent = addMonths(start, month - 1).toLocaleDateString(getLocale(), { month: "long", year: "numeric" });
-    document.getElementById("prognose-edit-amount").value = prognoseMonthlyOverrides[month] || goal.monthly;
+    const date = addMonths(planStart(goal), month - 1);
+    prognoseEditMonth = monthKey(date);
+    document.getElementById("prognose-edit-month").textContent = date.toLocaleDateString(getLocale(), { month: "long", year: "numeric" });
+    document.getElementById("prognose-edit-amount").value = prognoseMonthlyOverrides[prognoseEditMonth] || goal.monthly;
     document.getElementById("prognose-edit-modal").classList.remove("hidden");
     setTimeout(() => document.getElementById("prognose-edit-amount").select(), 0);
 }
@@ -831,13 +864,13 @@ function renderReminderBanner() {
         '<button type="button" class="tool-btn" title="' + t("reminder.dismiss") + '" onclick="dismissReminder()">' + icon("close", 14) + '</button></div>' +
         '<div class="reminder-items">' + due.map(g =>
             '<button type="button" class="chip" style="--gc:' + goalColor(g) + '" onclick="depositMonthly(' + g.id + ')">' +
-            icon("plus", 12) + ' ' + escapeHtml(g.name) + ' · ' + money(g.monthly) + '</button>').join("") +
-        (due.length > 1 ? '<button type="button" class="chip active" onclick="depositAllDue()">' + tf("reminder.all", { amount: money(due.reduce((s, g) => s + g.monthly, 0)) }) + '</button>' : '') +
+            icon("plus", 12) + ' ' + escapeHtml(g.name) + ' · ' + money(plannedAmount(g, new Date())) + '</button>').join("") +
+        (due.length > 1 ? '<button type="button" class="chip active" onclick="depositAllDue()">' + tf("reminder.all", { amount: money(due.reduce((s, g) => s + plannedAmount(g, new Date()), 0)) }) + '</button>' : '') +
         '</div></div>';
 }
 
 function depositAllDue() {
-    dueGoals().forEach(g => addDeposit(g.id, g.monthly, todayIso(), ""));
+    dueGoals().forEach(g => addDeposit(g.id, plannedAmount(g, new Date()), todayIso(), ""));
     save();
     render();
 }

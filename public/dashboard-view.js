@@ -55,9 +55,12 @@ function projectTotals() {
                 total += saved;
                 return;
             }
-            const start = monthStart(isGoalInFuture(g) ? parseIso(g.startDate) : new Date());
-            const paidMonths = Math.max(0, monthsBetween(start, date));
-            total += Math.min(g.target, saved + paidMonths * g.monthly);
+            // Planned deposits from the plan start up to (not incl.) this month,
+            // with forecast overrides such as a 13th salary
+            const start = planStart(g);
+            let paid = 0;
+            for (let m = 0; m < monthsBetween(start, date); m++) paid += plannedAmount(g, addMonths(start, m));
+            total += Math.min(g.target, saved + paid);
         });
         points.push({ date, total });
     }
