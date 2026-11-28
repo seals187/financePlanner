@@ -118,7 +118,15 @@ function parseCookies(header) {
     const result = {};
     (header || '').split(';').forEach(part => {
         const eq = part.indexOf('=');
-        if (eq > 0) result[part.slice(0, eq).trim()] = decodeURIComponent(part.slice(eq + 1).trim());
+        if (eq <= 0) return;
+        const value = part.slice(eq + 1).trim();
+        // Cookies from other apps on the domain (e.g. a reverse proxy) may not be
+        // valid URI encoding; keep them raw instead of failing the whole request
+        try {
+            result[part.slice(0, eq).trim()] = decodeURIComponent(value);
+        } catch {
+            result[part.slice(0, eq).trim()] = value;
+        }
     });
     return result;
 }

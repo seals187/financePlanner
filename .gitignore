@@ -10,13 +10,13 @@ Thumbs.db
 # Local Claude Code settings
 .claude/
 
-# Local data and secrets (the example and test configs are safe to share)
+# Local data and secrets (the example config is safe to share)
 data/
 *.log
 .env
 .env.*
 !.env.example
-!.env.test
 
 # Local test instance (docker compose merges it automatically)
 docker-compose.override.yml
+seed.js

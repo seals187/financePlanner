@@ -79,9 +79,7 @@ const config = {
     },
 
     backupKeep: int('BACKUP_KEEP', 14, 1, 365),
-    backupHour: int('BACKUP_HOUR', 3, 0, 23),
-
-    seedOnEmpty: bool('SEED_ON_EMPTY', false)
+    backupHour: int('BACKUP_HOUR', 3, 0, 23)
 };
 
 /* Stop early with a clear message when required values are missing */

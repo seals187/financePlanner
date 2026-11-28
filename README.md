@@ -64,7 +64,6 @@ The app runs on http://localhost:3000, its data is stored in the volume
 | `server/store.js`         | Reads / writes the household data                    |
 | `server/migrate.js`       | Converts data version 1 to version 2                 |
 | `server/backups.js`       | Daily and manual backups                             |
-| `seed.js`                 | Sample data generator                                |
 | `public/index.html`       | App shell, navigation and dialogs                    |
 | `public/core.js`          | Data, formatting, dialogs, settings, startup         |
 | `public/goals-view.js`    | My goals: timeline, cards, list, detail panel        |
@@ -94,4 +93,3 @@ important ones:
 | `CURRENCY`              | `CHF`   | Currency shown everywhere                           |
 | `DEFAULT_LANGUAGE` / `DEFAULT_THEME` / `DEFAULT_ACCENT` | `de` / `dark` / `blue` | Defaults for new users |
 | `BACKUP_KEEP` / `BACKUP_HOUR` | `14` / `3` | Backup retention and time                    |
-| `SEED_ON_EMPTY`         | `false` | Test instances only: fill empty data with samples   |

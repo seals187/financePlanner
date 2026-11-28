@@ -14,16 +14,9 @@ validateConfig();
 const { ensureAdmin, requireAuth, requireJson, registerAuthRoutes } = require('./server/auth');
 const { createBackup, listBackups, backupPath, readBackup, scheduleDailyBackup } = require('./server/backups');
 const { DATA_FILE, loadData, saveData, isValidData } = require('./server/store');
-const { writeSeedData } = require('./seed');
 
 fs.mkdirSync(config.dataDir, { recursive: true });
 ensureAdmin();
-
-// Test instances start with sample data when no data exists yet
-if (config.seedOnEmpty && !fs.existsSync(DATA_FILE)) {
-    writeSeedData(DATA_FILE);
-    console.log(`Seeded sample data into ${DATA_FILE}`);
-}
 
 // Load once at startup so older data is migrated (with a backup) right away
 loadData();
