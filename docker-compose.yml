@@ -12,9 +12,7 @@ services:
     environment:
       DATA_DIR: /data
       PORT: "80"
+    # Data folder next to this file (created on the first start)
     volumes:
-      - financeplanner_data:/data
+      - ./data:/data
     restart: unless-stopped
-
-volumes:
-  financeplanner_data:

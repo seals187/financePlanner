@@ -43,8 +43,21 @@ On the first start the admin user is created from `ADMIN_USER` / `ADMIN_PASSWORD
 `ADMIN_PASSWORD` are ignored unless `ADMIN_RESET_PASSWORD=true` is set for one restart.
 All options are documented in [`.env.example`](.env.example).
 
-The app runs on http://localhost:3000, its data is stored in the volume
-`financeplanner_data`.
+The app runs on http://localhost:3000, its data is stored in the folder `data/`
+next to `docker-compose.yml` (created on the first start).
+
+**Upgrading from a version with the Docker volume** (before 0.0.5): copy the
+data out of the volume once, then remove it.
+
+```bash
+docker compose down
+mkdir -p data
+docker run --rm -v financeplanner_financeplanner_data:/from -v "$PWD/data":/to alpine cp -a /from/. /to/
+docker compose pull
+docker compose up -d
+# check that everything is there, then:
+docker volume rm financeplanner_financeplanner_data
+```
 
 ### Data, backups and upgrades
 
