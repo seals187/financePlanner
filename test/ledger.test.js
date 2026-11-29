@@ -130,3 +130,26 @@ test('reached date: the day the Stand first reached the target', () => {
     assert.equal(Ledger.reachedDate(book, goal), '2026-01-10');
     assert.equal(Ledger.reachedDate(book, { id: 10, target: 2000 }), null);
 });
+
+test('Etappen are saved cleaned, null switches back to automatic', () => {
+    const base = { accounts: [], goals: [], deposits: [], transfers: [] };
+    const ctx = { now: new Date(2026, 2, 15), newId: (() => { let i = 1; return () => i++; })() };
+    const created = Ledger.saveGoal(base, { name: 'Haus', target: 100000, stages: [5000, '1000', -1, 5000] }, {}, ctx);
+    assert.deepEqual(created.book.goals[0].stages, [1000, 5000]);
+    const auto = Ledger.saveGoal(created.book, { name: 'Haus', target: 100000, stages: null }, { goalId: created.goalId }, ctx);
+    assert.equal(auto.book.goals[0].stages, undefined);
+    const untouched = Ledger.saveGoal(created.book, { name: 'Haus 2', target: 100000 }, { goalId: created.goalId }, ctx);
+    assert.deepEqual(untouched.book.goals[0].stages, [1000, 5000]);
+});
+
+test('dayBalanceReached is the day the Stand first got to an amount', () => {
+    const book = {
+        accounts: [], goals: [{ id: 1, name: 'A', target: 5000 }], transfers: [],
+        deposits: [
+            { id: 1, goalId: 1, date: '2026-01-05', amount: 600, kind: 'deposit' },
+            { id: 2, goalId: 1, date: '2026-02-05', amount: 600, kind: 'deposit' }
+        ]
+    };
+    assert.equal(Ledger.dayBalanceReached(book, 1, 1000), '2026-02-05');
+    assert.equal(Ledger.dayBalanceReached(book, 1, 2000), null);
+});

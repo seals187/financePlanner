@@ -118,6 +118,40 @@
         return { start, saved, reached, months, forecast, needed, onTime, rates };
     }
 
+    /* Etappen of a goal: its own amounts below the target, or round steps
+       (1-2-5 series) between 1 % and 90 % of the target, at most 6 */
+    function stagesOf(goal) {
+        const target = goal.target || 0;
+        if (Array.isArray(goal.stages)) {
+            return [...new Set(goal.stages.filter(a => a > 0 && a < target))].sort((a, b) => a - b);
+        }
+        const steps = [];
+        for (let power = 1; power <= target; power *= 10) {
+            [1, 2, 5].forEach(f => {
+                const amount = f * power;
+                if (amount >= target / 100 && amount <= target * 0.9) steps.push(amount);
+            });
+        }
+        return steps.slice(-6);
+    }
+
+    /* The Etappen of a goal along its plan, the target last:
+       [{ amount, isTarget, reached, date, rates }]
+       reached: the Stand is at or above the amount (date then stays null,
+       the caller knows the real day); otherwise date is the plan month in
+       which the amount is reached and rates the deposits needed until then. */
+    function planStages(goal, plan) {
+        const amounts = stagesOf(goal).concat(goal.target > 0 ? [goal.target] : []);
+        return amounts.map(amount => {
+            const isTarget = amount === goal.target;
+            if (plan.saved >= amount) return { amount, isTarget, reached: true, date: null, rates: 0 };
+            const index = plan.months.findIndex(m => m.balance >= amount);
+            if (index < 0) return { amount, isTarget, reached: false, date: null, rates: null };
+            const rates = plan.months.slice(0, index + 1).filter(m => m.amount > 0).length;
+            return { amount, isTarget, reached: false, date: plan.months[index].date, rates };
+        });
+    }
+
     /* Planned balance at the start of `month` (deposits of earlier months only) */
     function balanceBefore(plan, month) {
         let balance = plan.saved;
@@ -128,5 +162,5 @@
         return balance;
     }
 
-    return { planStart, plannedAmount, planGoal, balanceBefore, MAX_MONTHS };
+    return { planStart, plannedAmount, planGoal, balanceBefore, stagesOf, planStages, MAX_MONTHS };
 });

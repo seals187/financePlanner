@@ -62,6 +62,10 @@ _Avoid_: Override, Prognose-Anpassung
 Der Monat, in dem die geplanten Beträge den Zielbetrag voraussichtlich erreichen, also der Monat der letzten nötigen Einzahlung. Was im laufenden Monat schon eingezahlt wurde, wird vom geplanten Betrag dieses Monats abgezogen und nicht nochmals eingeplant.
 _Avoid_: Erreichdatum, Forecast
 
+**Etappe**:
+Ein Zwischenbetrag auf dem Weg zum Zielbetrag (z.B. 1'000, 5'000, 10'000), mit dem Monat, in dem der Plan ihn erreicht. Pro Ziel frei festlegbar; ohne eigene Angabe gibt es runde Schritte (1, 2, 5, 10, 20, 50 …) zwischen 1 % und 90 % des Zielbetrags.
+_Avoid_: Meilenstein (das ist ein Ziel in der Dashboard-Liste), Zwischenziel
+
 **Offene Raten**:
 Die Anzahl Einzahlungen, die bis zur Prognose noch nötig sind, Monate mit abweichendem geplantem Betrag eingeschlossen.
 _Avoid_: Restmonate, Laufzeit

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { planGoal, balanceBefore, plannedAmount } = require('../public/plan.js');
+const { planGoal, balanceBefore, plannedAmount, stagesOf, planStages } = require('../public/plan.js');
 
 // 15 March 2026
 const now = new Date(2026, 2, 15, 12);
@@ -137,4 +137,23 @@ test('paid deposits count for the needed rate of the current month', () => {
     assert.deepEqual(plan.forecast, month(2026, 6));
     // A goal that starts later ignores this month's deposits
     assert.deepEqual(planGoal({ target: 200, monthly: 100, startDate: '2026-06-01' }, 0, { now, paid: 100 }).forecast, month(2026, 7));
+});
+
+test('automatic Etappen are round steps between 1 % and 90 % of the target', () => {
+    assert.deepEqual(stagesOf({ target: 100000 }), [1000, 2000, 5000, 10000, 20000, 50000]);
+    assert.deepEqual(stagesOf({ target: 3000 }), [50, 100, 200, 500, 1000, 2000]);
+    assert.deepEqual(stagesOf({ target: 100000, stages: [50000, 1000, 200000, 1000] }), [1000, 50000]);
+    assert.deepEqual(stagesOf({ target: 100000, stages: [] }), []);
+});
+
+test('Etappen follow the plan: month, deposits until then, target last', () => {
+    // 1500 saved, 1000 a month from March
+    const goal = { target: 10000, monthly: 1000, stages: [1000, 2000, 5000] };
+    const stages = planStages(goal, planGoal(goal, 1500, { now }));
+    assert.deepEqual(stages.map(s => [s.amount, s.reached, s.rates, s.isTarget]),
+        [[1000, true, 0, false], [2000, false, 1, false], [5000, false, 4, false], [10000, false, 9, true]]);
+    assert.deepEqual(stages[1].date, month(2026, 3));
+    assert.deepEqual(stages[3].date, month(2026, 11));
+    // Without a plan the open Etappen have no month
+    assert.equal(planStages({ target: 1000, monthly: 0 }, planGoal({ target: 1000, monthly: 0 }, 0, { now }))[0].date, null);
 });

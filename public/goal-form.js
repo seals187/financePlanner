@@ -12,7 +12,7 @@ let goalFormState = null; // { goalId, step, values, errors, addingTag }
 function emptyGoalValues() {
     return {
         name: "", icon: "target", color: "", target: "", initial: "", monthly: "", targetDate: "", startDate: "",
-        accountId: null, countsInTotal: false, category: "", tags: [], notes: ""
+        accountId: null, countsInTotal: false, category: "", tags: [], notes: "", stages: ""
     };
 }
 
@@ -24,7 +24,8 @@ function startGoalForm(goalId) {
         monthly: goal.monthly || "", targetDate: goal.targetDate || "",
         startDate: goal.startDate || "",
         accountId: accountById(goal.accountId) ? goal.accountId : null, countsInTotal: isCountedInTotal(goal),
-        category: goal.category || "", tags: [...(goal.tags || [])], notes: goal.notes || ""
+        category: goal.category || "", tags: [...(goal.tags || [])], notes: goal.notes || "",
+        stages: Array.isArray(goal.stages) ? goal.stages.join(", ") : ""
     } : emptyGoalValues();
     // countsTouched: the overall-progress switch no longer follows the account.
     // Only a new goal whose switch was never set by hand follows it.
@@ -149,6 +150,9 @@ function renderGoalForm() {
                     '<div class="field gf-extra-row"><label for="gf-startDate">' + t("form.startDate") + '</label>' +
                         '<input type="date" id="gf-startDate" value="' + escapeHtml(v.startDate) + '" oninput="setGoalFormValue(\'startDate\', this.value)"></div>' +
                     '<div class="field gf-extra-row"><label>' + t("form.categoryTags") + '</label><div class="chips chips-wrap">' + categoryChips + '</div><div class="chips chips-wrap gf-tags">' + tagChips + '</div></div>' +
+                    '<div class="field gf-extra-row"><label for="gf-stages">' + t("form.stages") + '</label>' +
+                        '<input type="text" id="gf-stages" inputmode="decimal" maxlength="200" value="' + escapeHtml(v.stages) + '" placeholder="' + escapeHtml(autoStagesText()) + '" oninput="setGoalFormValue(\'stages\', this.value)">' +
+                        '<div class="field-hint" id="gf-stages-hint">' + tf("form.stagesHint", { list: autoStagesText() || "–" }) + '</div>' + err("stages") + '</div>' +
                     '<div class="field gf-extra-row"><label for="gf-notes">' + t("form.notes") + '</label>' +
                         '<textarea id="gf-notes" rows="3" maxlength="500" placeholder="' + t("form.notesPlaceholder") + '" oninput="setGoalFormValue(\'notes\', this.value)">' + escapeHtml(v.notes) + '</textarea></div>' +
                 '</div>' +
@@ -171,6 +175,23 @@ function renderGoalForm() {
 function goalMonthlyPlaceholder() {
     const d = goalFormState ? goalDraft() : null;
     return d && d.needed > 0 ? String(d.needed) : "0";
+}
+
+/* "1000, 5'000, 10k" -> [1000, 5000, 10000]; "" -> null (automatic); invalid -> false */
+function parseStages(text) {
+    const parts = String(text || "").split(/[,;\s]+/).map(p => p.replace(/['’]/g, "").trim()).filter(Boolean);
+    if (!parts.length) return null;
+    const amounts = parts.map(p => {
+        const match = /^(\d+(?:\.\d+)?)(k)?$/i.exec(p);
+        return match ? Number(match[1]) * (match[2] ? 1000 : 1) : NaN;
+    });
+    return amounts.every(a => a > 0) ? amounts : false;
+}
+
+/* Automatic Etappen for the target in the form, e.g. "1'000, 2'000, 5'000" */
+function autoStagesText() {
+    const target = Number(goalFormState && goalFormState.values.target) || 0;
+    return Plan.stagesOf({ target }).map(plainNumber).join(", ");
 }
 
 /* Update a value; chips etc. re-render the form, typing only updates the preview */
@@ -238,6 +259,12 @@ function updateGoalFormPreview() {
     const v = goalFormState.values;
     const d = goalDraft();
     const account = accountById(v.accountId);
+
+    const stagesInput = document.getElementById("gf-stages");
+    if (stagesInput) {
+        stagesInput.placeholder = autoStagesText();
+        document.getElementById("gf-stages-hint").textContent = tf("form.stagesHint", { list: autoStagesText() || "–" });
+    }
 
     const monthlyInput = document.getElementById("gf-monthly");
     if (monthlyInput) monthlyInput.placeholder = d.needed > 0 ? String(d.needed) : "0";
@@ -341,6 +368,7 @@ function validateGoalForm(basicOnly = false) {
     if (!(Number(v.monthly) > 0) && !v.targetDate) errors.rate = t("form.errRateOrDate");
     if (v.targetDate && goalDraft().needed === -1 && !goalFormState.goalId) errors.targetDate = t("form.checkDateTooEarly");
     if (!basicOnly && Number(v.initial) < 0) errors.initial = t("form.errTarget");
+    if (!basicOnly && parseStages(v.stages) === false) errors.stages = t("form.errStages");
     goalFormState.errors = errors;
     return Object.keys(errors).length === 0;
 }
@@ -365,7 +393,8 @@ function submitGoalForm() {
         countsInTotal: v.countsInTotal,
         category: v.category,
         tags: v.tags,
-        notes: v.notes.trim()
+        notes: v.notes.trim(),
+        stages: parseStages(v.stages)
     };
     const result = Ledger.saveGoal(book(), fields, { goalId: goalFormState.goalId, initial: goalFormState.goalId ? 0 : Number(v.initial) || 0 });
     if (result.error) {

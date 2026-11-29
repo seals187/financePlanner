@@ -62,16 +62,20 @@
         return goal.target > 0 && balance(book, goal.id) >= goal.target;
     }
 
+    /* Day on which the Stand first reached `amount`, or null if it never did */
+    function dayBalanceReached(book, goalId, amount) {
+        let sum = 0;
+        for (const m of movements(book, goalId).reverse()) {
+            sum += m.amount;
+            if (sum >= amount) return m.date;
+        }
+        return null;
+    }
+
     /* Day on which the Stand first reached the target, or null */
     function reachedDate(book, goal, { today = D.todayIso() } = {}) {
         if (!isReached(book, goal)) return null;
-        const chronological = movements(book, goal.id).reverse();
-        let sum = 0;
-        for (const m of chronological) {
-            sum += m.amount;
-            if (sum >= goal.target) return m.date;
-        }
-        return chronological.length ? chronological[chronological.length - 1].date : today;
+        return dayBalanceReached(book, goal.id, goal.target) || today;
     }
 
     function isActive(goal, now = new Date()) {
@@ -181,9 +185,15 @@
         return checked(withBook(book, { transfers: book.transfers.filter(tr => tr.id !== transferId) }), [transfer.toGoalId]);
     }
 
+    /* Own Etappen: positive amounts, sorted; anything else = automatic */
+    function cleanStages(stages) {
+        if (!Array.isArray(stages)) return undefined;
+        return [...new Set(stages.map(Number).filter(a => Number.isFinite(a) && a > 0).map(D.roundCents))].sort((a, b) => a - b);
+    }
+
     /* Create (no goalId) or update a goal. fields: name, icon, color, target,
        monthly, targetDate, startDate, accountId, countsInTotal, category,
-       tags, notes. A new goal may get a Startguthaben via `initial`. */
+       tags, notes, stages. A new goal may get a Startguthaben via `initial`. */
     function saveGoal(book, fields, { goalId = null, initial = 0 } = {}, ctx) {
         const { now, newId } = context(ctx);
         const name = (fields.name || "").trim();
@@ -191,6 +201,8 @@
         if (!(Number(fields.target) > 0)) return { error: "targetInvalid" };
         const clean = {
             ...fields,
+            // fields.stages: own Etappen, or null for automatic ones (left out = unchanged)
+            ...("stages" in fields ? { stages: cleanStages(fields.stages) } : {}),
             name,
             target: Number(fields.target),
             monthly: Number(fields.monthly) || 0,
@@ -266,7 +278,7 @@
     }
 
     return {
-        balance, movements, isReached, reachedDate, isActive, countsInTotal, overallProgress, realDepositsBetween,
+        balance, movements, isReached, reachedDate, dayBalanceReached, isActive, countsInTotal, overallProgress, realDepositsBetween,
         addDeposit, editDeposit, deleteDeposit, addTransfer, deleteTransfer,
         saveGoal, setOverrides, deleteGoal, saveAccount, deleteAccount
     };

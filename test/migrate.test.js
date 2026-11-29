@@ -71,3 +71,11 @@ test('validation accepts clean data and rejects broken entries', () => {
     assert.match(validateV2(v2({ transfers: [{ id: 30, fromGoalId: 10, toGoalId: 10, date: '2026-01-05', amount: -5 }] })), /transfer/);
     assert.match(validateV2(v2({ accounts: [{ id: 1, name: 'A' }, { id: 1, name: 'B' }] })), /duplicate/);
 });
+
+test('own Etappen are kept clean, broken ones are rejected', () => {
+    const { data } = migrate(v2({ goals: [{ id: 10, name: 'A', target: 1000, stages: [500, '100', 0, 500] }, { id: 11, name: 'B', target: 1, stages: 'x' }] }), now);
+    assert.deepEqual(data.goals[0].stages, [100, 500]);
+    assert.equal('stages' in data.goals[1], false);
+    assert.equal(validateV2(v2({ goals: [{ id: 10, name: 'A', target: 1000, stages: [100, 500] }] })), null);
+    assert.match(validateV2(v2({ goals: [{ id: 10, name: 'A', target: 1000, stages: [-5] }] })), /goal/);
+});

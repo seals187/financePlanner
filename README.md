@@ -21,7 +21,9 @@ The UI is available in German, English and French, on desktop and mobile.
   share per goal, monthly inflow, movements grouped by month
 - **Dashboard** – overall progress, saved per period (3 / 12 months / all),
   deposits per month, progress per category, forecast of the total and the
-  next milestones (initial balances and transfers do not count as saved)
+  next milestones (initial balances and transfers do not count as saved);
+  clicking a milestone shows the forecast of that goal with its stages
+  (e.g. 1'000, 5'000, 10'000 – automatic or set per goal)
 - **Settings** – appearance (dark / light / system, accent colour, start page,
   goal view, hide reached goals), language and number format, backups
   (daily automatic, manual, download, import, restore), security, reminders

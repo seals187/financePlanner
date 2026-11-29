@@ -267,6 +267,20 @@ function goalPlan(goal, overrides) {
     return Plan.planGoal(goal, savedForGoal(goal.id), options);
 }
 
+/* Etappen of a goal along its plan (see Plan.planStages); reached ones
+   get the real day (ISO) on which the Stand first got there */
+function goalStages(goal, plan = goalPlan(goal)) {
+    return Plan.planStages(goal, plan).map(s => (s.reached ? { ...s, day: Ledger.dayBalanceReached(book(), goal.id, s.amount) } : s));
+}
+
+/* Compact amount for chart labels: 800, 1k, 2.5k, 100k, 1.2M */
+function shortAmount(n) {
+    const compact = (value, unit) => Math.round(value * 10) / 10 + unit;
+    if (n >= 1e6) return compact(n / 1e6, "M");
+    if (n >= 1000) return compact(n / 1000, "k");
+    return String(Math.round(n));
+}
+
 /* Lines like ["noch 9 Raten", "davon 1 angepasst"]; [] without a forecast */
 function ratesLines(plan) {
     if (!plan.rates) return [];
@@ -377,6 +391,7 @@ function switchTab(tabName) {
         startGoalForm(null);
     }
     currentTab = tabName;
+    if (tabName !== "dashboard") dashboardGoalId = null;
     window.scrollTo(0, 0);
     document.querySelectorAll(".tab-content").forEach(tab => tab.classList.toggle("hidden", tab.id !== "tab-" + tabName));
     document.querySelectorAll(".nav-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === tabName));
@@ -738,9 +753,15 @@ function updatePrognose() {
     const goal = goalById(prognoseGoalId);
     if (!goal) return;
     const plan = goalPlan(goal, prognoseMonthlyOverrides);
+    // Etappen reached in a month are flagged in its row
+    const stagesByKey = {};
+    Plan.planStages(goal, plan).filter(s => s.date && !s.isTarget).forEach(s => {
+        (stagesByKey[monthKey(s.date)] = stagesByKey[monthKey(s.date)] || []).push(s.amount);
+    });
     const rows = plan.months.map(m =>
         '<tr class="' + (m.date === plan.forecast ? 'reached' : '') + '">' +
-            '<td>' + m.date.toLocaleDateString(getLocale(), { month: "long", year: "numeric" }) + '</td>' +
+            '<td>' + m.date.toLocaleDateString(getLocale(), { month: "long", year: "numeric" }) +
+                (stagesByKey[m.key] || []).map(a => ' <span class="stage-badge">' + plainNumber(a) + '</span>').join("") + '</td>' +
             '<td>' + money(m.balance) + '</td>' +
             '<td class="muted">' + Math.round((m.balance / goal.target) * 100) + '%</td>' +
             '<td><button type="button" class="link-btn' + (m.custom ? ' custom' : '') + '" onclick="openPrognoseEditModal(\'' + m.key + '\')">' + money(m.amount) + (m.custom ? ' ✎' : '') + '</button>' + (m.paid > 0 ? '<div class="muted prognose-paid">' + tf("prognose.paid", { amount: money(m.paid) }) + '</div>' : '') + '</td>' +

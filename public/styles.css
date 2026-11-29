@@ -3509,6 +3509,94 @@ textarea {
 .ms-main .muted { font-size: 12px; }
 .ms-row .ring-label { font-size: 10px; }
 
+/* Milestones: clickable, the selected goal shows its Etappen */
+.ms-item { border-bottom: 1px solid var(--border); }
+.ms-item:last-child { border-bottom: none; }
+.ms-item .ms-row { border-bottom: none; border-radius: 10px; margin: 0 -8px; padding: 10px 8px; }
+.ms-item .ms-row:hover { background: var(--surface-2); }
+.ms-item.active .ms-row { background: color-mix(in srgb, var(--gc) 12%, transparent); }
+.ms-stage { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.ms-stage strong { color: var(--ink); }
+.ms-stage .stage-dot { width: 7px; height: 7px; }
+.ms-stages { padding: 4px 0 12px; }
+.ms-stages .link-btn { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; }
+
+/* Etappen */
+.stage-title {
+    margin: 0 0 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.stage-list { list-style: none; margin: 0; padding: 0; }
+
+.stage-row {
+    display: grid;
+    grid-template-columns: 14px minmax(70px, auto) 1fr auto;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+}
+
+.stage-row:last-child { border-bottom: none; }
+.stage-row strong { font-variant-numeric: tabular-nums; }
+.stage-when { color: var(--muted); }
+.stage-right { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; text-align: right; }
+.stage-row.reached strong, .stage-row.reached .stage-when { color: var(--muted); }
+.stage-row.reached .stage-right { color: var(--success); }
+
+.stage-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    border: 2px solid var(--gc, var(--accent));
+    box-sizing: border-box;
+}
+
+.stage-row.next .stage-dot, .stage-row.reached .stage-dot { background: var(--gc, var(--accent)); }
+.stage-row.reached .stage-dot { opacity: 0.5; }
+
+/* Etappen in the forecast chart of one goal */
+.fc-marker.stage { width: 9px; height: 9px; cursor: help; }
+.fc-marker.stage.filled { background: var(--gc); }
+.fc-marker.stage.target { width: 14px; height: 14px; }
+.fc-marker b {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.fc-back { margin-left: 8px; padding: 3px 9px; font-size: 12px; vertical-align: middle; }
+.stage-badge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 11px;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+/* Mobile page of one goal on the dashboard */
+.dg-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.dg-head .gicon { width: 52px; height: 52px; border-radius: 14px; }
+.dg-head .page-title { margin: 0; }
+.dg-sub { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+.dash-grid > .dash-forecast-card.focus { align-self: start; }
+#dashboard-root > .dash-card + .dash-card { margin-top: 14px; }
+.dg-open { display: inline-flex; align-items: center; gap: 4px; margin-top: 12px; }
+
 @media (max-width: 1200px) {
     .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

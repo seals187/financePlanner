@@ -13,7 +13,7 @@
      version: 2,
      accounts:  [{ id, name, bank, ibanLast4, color }],
      goals:     [{ id, name, target, monthly, targetDate, startDate, accountId (or null),
-                   countsInTotal, category, tags, notes, icon, color?, prognoseOverrides?, createdAt }],
+                   countsInTotal, category, tags, notes, icon, color?, prognoseOverrides?, stages?, createdAt }],
      deposits:  [{ id, goalId, date, amount, comment, kind: "deposit" | "initial" }],
      transfers: [{ id, fromGoalId, toGoalId, date, amount, comment }]
    }
@@ -136,10 +136,15 @@ function normalizeV2(data, now = new Date()) {
     // The account is optional (null = goal without account); goals from before
     // the switch existed count towards the overall progress
     const goals = (Array.isArray(data.goals) ? data.goals : []).map(g => {
-        const { prognoseOverrides, ...rest } = g;
+        const { prognoseOverrides, stages, ...rest } = g;
         const overrides = normalizeOverrides(g, now);
+        // Own Etappen: positive amounts, sorted; missing = automatic
+        const ownStages = Array.isArray(stages)
+            ? [...new Set(stages.map(Number).filter(a => Number.isFinite(a) && a > 0))].sort((a, b) => a - b)
+            : null;
         return {
             ...rest,
+            ...(ownStages ? { stages: ownStages } : {}),
             accountId: accountIds.has(g.accountId) ? g.accountId : null,
             countsInTotal: typeof g.countsInTotal === 'boolean' ? g.countsInTotal : true,
             ...(overrides ? { prognoseOverrides: overrides } : {})
@@ -176,7 +181,8 @@ function validateV2(data) {
 
     if (!data.accounts.every(a => a && isId(a.id) && typeof a.name === 'string')) return 'invalid account';
     if (!data.goals.every(g => g && isId(g.id) && typeof g.name === 'string' && isAmount(g.target) && g.target >= 0 &&
-        (g.monthly === undefined || (isAmount(g.monthly) && g.monthly >= 0)))) return 'invalid goal';
+        (g.monthly === undefined || (isAmount(g.monthly) && g.monthly >= 0)) &&
+        (g.stages === undefined || (Array.isArray(g.stages) && g.stages.every(a => isAmount(a) && a > 0))))) return 'invalid goal';
     if (!data.deposits.every(d => d && isId(d.id) && isId(d.goalId) && isDay(d.date) && isAmount(d.amount))) return 'invalid deposit';
     if (!data.transfers.every(t => t && isId(t.id) && isId(t.fromGoalId) && isId(t.toGoalId) && isDay(t.date) && isAmount(t.amount) && t.amount > 0)) return 'invalid transfer';
     for (const key of ['accounts', 'goals', 'deposits', 'transfers']) {

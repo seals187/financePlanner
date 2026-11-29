@@ -3,11 +3,26 @@
    Key figures for a selectable period (3 months, 12 months,
    all), deposits per month, progress per category, forecast
    of the total balance and the next milestones.
+   Clicking a milestone shows the Prognose of that goal with its
+   Etappen (desktop: in the forecast card, mobile: own page).
    Only real deposits count as "saved" - initial balances and
    transfers are left out of the period figures.
    ========================================================= */
 
 let dashboardRange = "12"; // "3" | "12" | "all"
+let dashboardGoalId = null; // goal whose Prognose and Etappen are shown
+
+/* Show the Prognose of a goal (again = back to all goals) */
+function selectDashboardGoal(goalId) {
+    dashboardGoalId = goalId !== null && dashboardGoalId !== goalId ? goalId : null;
+    render();
+    if (isMobileView()) window.scrollTo(0, 0);
+}
+
+function openGoalFromDashboard(goalId) {
+    selectedGoalId = goalId;
+    switchTab("my-goals");
+}
 
 function setDashboardRange(range) {
     dashboardRange = range;
@@ -54,6 +69,13 @@ function projectTotals() {
 function renderDashboard() {
     const root = document.getElementById("dashboard-root");
     if (!root) return;
+
+    const focus = goalById(dashboardGoalId);
+    if (!focus) dashboardGoalId = null;
+    if (focus && isMobileView()) {
+        root.innerHTML = renderDashboardGoalPage(focus);
+        return;
+    }
 
     const months = dashboardMonths();
     const from = months[0];
@@ -105,7 +127,7 @@ function renderDashboard() {
             '<div class="panel dash-card dash-bars-card">' + renderDepositBars(months) + '</div>' +
             '<div class="panel dash-card">' + renderCategoryBreakdown() + '</div>' +
             '<h2 class="dash-section-title sm-only-block">' + t("dash.forecast") + '</h2>' +
-            '<div class="panel dash-card dash-forecast-card">' + renderForecastChart(projection, from) + '</div>' +
+            '<div class="panel dash-card dash-forecast-card' + (focus ? ' focus' : '') + '">' + (focus ? renderGoalForecast(focus) : renderForecastChart(projection, from)) + '</div>' +
             '<div class="panel dash-card">' + renderMilestones() + '</div>' +
         '</div>';
 }
@@ -186,13 +208,7 @@ function renderForecastChart(projection, rangeFrom) {
             escapeHtml(m.goal.name) + ' · ' + formatMonthYear(m.date) + '"></span>';
     }).join("");
 
-    // X labels: first month, years, last month
-    let labels = '<span style="left:0%;transform:none">' + formatMonthYear(historyStart) + '</span>';
-    for (let year = historyStart.getFullYear() + 1; year <= end.getFullYear(); year++) {
-        const pos = x(new Date(year, 0, 1)) / 10;
-        if (pos > 12 && pos < 85) labels += '<span style="left:' + pos + '%">' + year + '</span>';
-    }
-    labels += '<span style="left:100%;transform:translateX(-100%)">' + formatMonthYear(end) + '</span>';
+    const labels = chartAxisLabels(historyStart, end, x);
 
     const todayPos = x(now) / 10;
     return '<div class="dash-card-head"><h3>' + t("dash.forecast") + '</h3>' +
@@ -214,6 +230,134 @@ function renderForecastChart(projection, rangeFrom) {
         '<div class="fc-axis">' + labels + '</div>';
 }
 
+/* X labels: first month, years, last month */
+function chartAxisLabels(start, end, x) {
+    let labels = '<span style="left:0%;transform:none">' + formatMonthYear(start) + '</span>';
+    for (let year = start.getFullYear() + 1; year <= end.getFullYear(); year++) {
+        const pos = x(new Date(year, 0, 1)) / 10;
+        if (pos > 12 && pos < 75) labels += '<span style="left:' + pos + '%">' + year + '</span>';
+    }
+    return labels + '<span style="left:100%;transform:translateX(-100%)">' + formatMonthYear(end) + '</span>';
+}
+
+/* Chart of one goal: Stand so far (area), plan (dashed) and its Etappen */
+function renderGoalChart(goal, plan, stages) {
+    const now = new Date();
+    const thisMonth = monthStart(now);
+    const days = movementsOf(goal.id).map(m => m.date).sort();
+    let start = days.length ? monthStart(parseIso(days[0])) : thisMonth;
+    if (start < addMonths(thisMonth, -12)) start = addMonths(thisMonth, -12);
+
+    const history = [];
+    for (let d = start; d < now; d = addMonths(d, 1)) history.push({ date: d, total: Ledger.balance(book(), goal.id, { at: d }) });
+    history.push({ date: now, total: plan.saved });
+
+    // Planned Stand at the start of each month until the month after the Prognose
+    const planMonths = plan.forecast ? monthsBetween(thisMonth, plan.forecast) + 1 : plan.months.length;
+    const projection = [{ date: now, total: plan.saved }];
+    for (let k = 1; k <= Math.min(planMonths, 240); k++) {
+        const date = addMonths(thisMonth, k);
+        projection.push({ date, total: Plan.balanceBefore(plan, date) });
+    }
+    const end = projection.length > 1 ? projection[projection.length - 1].date : addMonths(thisMonth, 12);
+    const maxY = Math.max(goal.target, ...history.map(p => p.total), 1);
+    const span = Math.max(end - start, 1);
+    const x = date => ((date - start) / span) * 1000;
+    const y = value => 280 - (value / maxY) * 250;
+    const path = points => points.map((p, i) => (i ? 'L' : 'M') + x(p.date).toFixed(1) + ' ' + y(p.total).toFixed(1)).join(' ');
+
+    const histPath = path(history);
+    const area = histPath + ' L' + x(now).toFixed(1) + ' 280 L' + x(start).toFixed(1) + ' 280 Z';
+
+    // Etappen: reached ones on the history, planned ones on the projection.
+    // A planned Etappe is reached with the deposit of its month, so it sits
+    // at the start of the following month. Labels only where there is room.
+    let lastLabel = -1000;
+    const markers = stages.map(s => {
+        let date;
+        let value;
+        if (s.reached) {
+            if (!s.day) return "";
+            date = parseIso(s.day);
+            value = s.amount;
+            if (date < start) return "";
+        } else if (s.date) {
+            date = addMonths(s.date, 1);
+            value = Plan.balanceBefore(plan, date);
+        } else {
+            return "";
+        }
+        const left = x(date);
+        const showLabel = !s.isTarget && left - lastLabel >= 60;
+        if (showLabel) lastLabel = left;
+        const when = s.reached ? formatShortDate(s.day) : formatMonthYear(s.date);
+        return '<span class="fc-marker stage' + (s.reached ? ' filled' : '') + (s.isTarget ? ' target' : '') + '" style="left:' + (left / 10) + '%;top:' + (y(value) / 3) + '%" ' +
+            'title="' + plainNumber(s.amount) + ' · ' + when + '">' +
+            (showLabel ? '<b>' + shortAmount(s.amount) + '</b>' : '') + '</span>';
+    }).join("");
+
+    return '<div class="fc-chart goal-chart" style="--gc:' + goalColor(goal) + '">' +
+            '<span class="fc-goal-label">' + tf("dash.goalLine", { amount: plainNumber(goal.target) }) + '</span>' +
+            '<svg viewBox="0 0 1000 300" preserveAspectRatio="none" role="img" aria-label="' + t("dash.forecast") + '">' +
+                '<line x1="0" x2="1000" y1="' + y(goal.target) + '" y2="' + y(goal.target) + '" class="fc-target"/>' +
+                '<path d="' + area + '" class="fc-area"/>' +
+                '<path d="' + histPath + '" class="fc-line"/>' +
+                (projection.length > 1 ? '<path d="' + path(projection) + '" class="fc-proj"/>' : '') +
+                (x(now) > 5 ? '<line x1="' + x(now) + '" x2="' + x(now) + '" y1="20" y2="280" class="fc-today"/>' : '') +
+            '</svg>' +
+            markers +
+            '<span class="fc-today-label" style="left:' + (x(now) / 10) + '%">' + t("tl.today") + '</span>' +
+        '</div>' +
+        '<div class="fc-axis">' + chartAxisLabels(start, end, x) + '</div>';
+}
+
+/* Etappen as a list: amount, month, "in N Mt." / reached / Ziel */
+function renderStageList(goal, stages) {
+    const thisMonth = monthStart(new Date());
+    const next = stages.find(s => !s.reached);
+    const rows = stages.map(s => {
+        let when = "–";
+        let right = "";
+        if (s.reached) {
+            when = s.day ? formatMonthYear(parseIso(s.day)) : "";
+            right = icon("check", 13) + ' ' + t("stages.reached");
+        } else if (s.date) {
+            when = formatMonthYear(s.date);
+            const months = monthsBetween(thisMonth, s.date);
+            right = months > 0 ? tf("dash.inMonths", { n: months }) : t("stages.thisMonth");
+        }
+        if (s.isTarget) right = t("stages.target");
+        const state = s.reached ? "reached" : s === next ? "next" : "open";
+        return '<li class="stage-row ' + state + '"><i class="stage-dot"></i>' +
+            '<strong>' + plainNumber(s.amount) + '</strong><span class="stage-when">' + when + '</span><span class="stage-right">' + right + '</span></li>';
+    }).join("");
+    return '<ul class="stage-list" style="--gc:' + goalColor(goal) + '">' + rows + '</ul>';
+}
+
+/* Desktop: the forecast card for one goal */
+function renderGoalForecast(goal) {
+    const plan = goalPlan(goal);
+    const stages = goalStages(goal, plan);
+    const reachedText = plan.forecast ? tf("stages.reachedAt", { date: '<strong>' + formatMonthYear(plan.forecast) + '</strong>' }) : t("stages.notPlanned");
+    return '<div class="dash-card-head"><h3>' + t("dash.forecast") + ' · ' + escapeHtml(goal.name) + '</h3>' +
+            '<span class="muted">' + reachedText +
+            ' <button type="button" class="chip fc-back" onclick="selectDashboardGoal(null)">' + icon("close", 11) + ' ' + t("stages.allGoals") + '</button></span></div>' +
+        renderGoalChart(goal, plan, stages);
+}
+
+/* Mobile: own page for one goal with chart and Etappen */
+function renderDashboardGoalPage(goal) {
+    const plan = goalPlan(goal);
+    const stages = goalStages(goal, plan);
+    const sub = [plainNumber(plan.saved) + ' / ' + plainNumber(goal.target), plan.forecast ? formatMonthYear(plan.forecast) : ""].filter(Boolean).join(" · ");
+    return '<button type="button" class="back-link" onclick="selectDashboardGoal(null)">' + icon("chevronLeft", 16) + ' ' + t("nav.dashboard") + '</button>' +
+        '<div class="dg-head" style="--gc:' + goalColor(goal) + '"><span class="gicon">' + goalIconSvg(goal, 22) + '</span>' +
+            '<div><h1 class="page-title">' + escapeHtml(goal.name) + '</h1><p class="dg-sub">' + sub + '</p></div></div>' +
+        '<div class="panel dash-card">' + renderGoalChart(goal, plan, stages) + '</div>' +
+        '<div class="panel dash-card"><h4 class="stage-title">' + t("stages.title") + '</h4>' + renderStageList(goal, stages) + '</div>' +
+        '<button type="button" class="btn-ghost dg-open" onclick="openGoalFromDashboard(' + goal.id + ')">' + t("stages.openGoal") + ' ' + icon("chevronRight", 14) + '</button>';
+}
+
 /* Next milestones: active goals by expected date */
 function renderMilestones() {
     const list = goals.filter(g => !isReached(g)).map(g => ({ goal: g, date: forecastDate(g) || targetDateOf(g) }))
@@ -222,10 +366,19 @@ function renderMilestones() {
     const rows = list.map(({ goal, date }) => {
         const months = date ? monthsBetween(now, monthStart(date)) : null;
         const when = date ? formatMonthYear(date) + (months > 0 ? ' · ' + tf("dash.inMonths", { n: months }) : '') : t("detail.noRate");
-        return '<div class="ms-row" style="--gc:' + goalColor(goal) + '" onclick="selectedGoalId=' + goal.id + '; switchTab(\'my-goals\')">' +
-            '<span class="gicon">' + goalIconSvg(goal, 16) + '</span>' +
-            '<div class="ms-main"><div class="name">' + escapeHtml(goal.name) + '</div><div class="muted">' + when + '</div></div>' +
-            progressRing(goalPercent(goal), 40, 4) + '</div>';
+        const stages = goalStages(goal);
+        const next = stages.find(s => !s.reached && !s.isTarget);
+        const nextLine = next ? '<div class="ms-stage"><i class="stage-dot"></i>' + t("stages.next") + ' <strong>' + plainNumber(next.amount) + '</strong>' +
+            (next.date ? ' · ' + formatMonthYear(next.date) : '') + '</div>' : '';
+        const active = goal.id === dashboardGoalId;
+        return '<div class="ms-item' + (active ? ' active' : '') + '" style="--gc:' + goalColor(goal) + '">' +
+            '<div class="ms-row" role="button" tabindex="0" aria-expanded="' + active + '" onclick="selectDashboardGoal(' + goal.id + ')" onkeydown="if (event.key === \'Enter\') selectDashboardGoal(' + goal.id + ')">' +
+                '<span class="gicon">' + goalIconSvg(goal, 16) + '</span>' +
+                '<div class="ms-main"><div class="name">' + escapeHtml(goal.name) + '</div><div class="muted">' + when + '</div>' + nextLine + '</div>' +
+                progressRing(goalPercent(goal), 40, 4) + '</div>' +
+            (active ? '<div class="ms-stages"><h4 class="stage-title">' + t("stages.title") + '</h4>' + renderStageList(goal, stages) +
+                '<button type="button" class="link-btn" onclick="openGoalFromDashboard(' + goal.id + ')">' + t("stages.openGoal") + ' ' + icon("chevronRight", 12) + '</button></div>' : '') +
+        '</div>';
     }).join("");
     return '<div class="dash-card-head"><h3>' + t("dash.milestones") + '</h3></div>' + (rows || '<p class="muted-hint">' + t("dash.noMilestones") + '</p>');
 }

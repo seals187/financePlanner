@@ -5,6 +5,18 @@
    keys defined here win.
    ========================================================= */
 Object.assign(translations.de, {
+    "stages.title": "Etappen",
+    "stages.next": "Nächste Etappe",
+    "stages.reached": "erreicht",
+    "stages.target": "Ziel",
+    "stages.thisMonth": "diesen Monat",
+    "stages.allGoals": "Alle Ziele",
+    "stages.openGoal": "Zum Ziel",
+    "stages.reachedAt": "Erreicht ca. {date}",
+    "stages.notPlanned": "Ohne Rate keine Prognose",
+    "form.stages": "Etappen",
+    "form.stagesHint": "Beträge mit Komma getrennt, z.B. 1000, 5000, 10k. Leer = automatisch: {list}",
+    "form.errStages": "Bitte nur Beträge eingeben, z.B. 1000, 5000, 10k.",
     "rates.label": "Offene Raten",
     "rates.one": "noch 1 Rate",
     "rates.many": "noch {count} Raten",
@@ -263,6 +275,18 @@ Object.assign(translations.de, {
 });
 
 Object.assign(translations.en, {
+    "stages.title": "Stages",
+    "stages.next": "Next stage",
+    "stages.reached": "reached",
+    "stages.target": "Goal",
+    "stages.thisMonth": "this month",
+    "stages.allGoals": "All goals",
+    "stages.openGoal": "Open goal",
+    "stages.reachedAt": "Reached approx. {date}",
+    "stages.notPlanned": "No forecast without a rate",
+    "form.stages": "Stages",
+    "form.stagesHint": "Amounts separated by commas, e.g. 1000, 5000, 10k. Empty = automatic: {list}",
+    "form.errStages": "Please enter amounts only, e.g. 1000, 5000, 10k.",
     "rates.label": "Deposits left",
     "rates.one": "1 deposit left",
     "rates.many": "{count} deposits left",
@@ -521,6 +545,18 @@ Object.assign(translations.en, {
 });
 
 Object.assign(translations.fr, {
+    "stages.title": "Étapes",
+    "stages.next": "Prochaine étape",
+    "stages.reached": "atteinte",
+    "stages.target": "Objectif",
+    "stages.thisMonth": "ce mois-ci",
+    "stages.allGoals": "Tous les objectifs",
+    "stages.openGoal": "Voir l'objectif",
+    "stages.reachedAt": "Atteint vers {date}",
+    "stages.notPlanned": "Pas de prévision sans versement mensuel",
+    "form.stages": "Étapes",
+    "form.stagesHint": "Montants séparés par des virgules, p. ex. 1000, 5000, 10k. Vide = automatique : {list}",
+    "form.errStages": "Saisis uniquement des montants, p. ex. 1000, 5000, 10k.",
     "rates.label": "Versements restants",
     "rates.one": "encore 1 versement",
     "rates.many": "encore {count} versements",
