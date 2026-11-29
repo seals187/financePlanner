@@ -9,3 +9,7 @@ data
 .env
 .env.*
 test
+tools
+scripts
+eslint.config.js
+CLAUDE.md

@@ -29,7 +29,6 @@ const translations = {
         "myGoals.noGoals": "Keine Ziele vorhanden. Erstelle dein erstes Ziel!",
 
         // Goal Display
-        "goal.perMonth": "/ Monat",
         "goal.reached": "Ziel erreicht 🎉",
         "goal.noMonthly": "Keine monatliche Einzahlung",
         "goal.showNotes": "▶ Notiz anzeigen",
@@ -63,10 +62,6 @@ const translations = {
         "newGoal.accountName": "Kontoname",
 
         // Edit Goal
-        "editGoal.title": "Ziel bearbeiten",
-        "editGoal.save": "Speichern",
-        "editGoal.cancel": "Abbrechen",
-        "editGoal.delete": "Ziel löschen",
 
         // Accounts Tab
         "accounts.title": "Meine Konten",
@@ -82,11 +77,6 @@ const translations = {
         "editAccount.cancel": "Abbrechen",
 
         // Deposit Modal
-        "deposit.title": "Einzahlung",
-        "deposit.amount": "Betrag (CHF)",
-        "deposit.comment": "Bemerkung (optional)",
-        "deposit.save": "Einzahlen",
-        "deposit.cancel": "Abbrechen",
 
         // Transactions
         "transactions.title": "Transaktionen",
@@ -307,10 +297,8 @@ const translations = {
         "msg.today": "(heute)",
         "msg.target": "Ziel",
         "msg.currentlySaved": "Aktuell gespart",
-        "msg.planned": "Geplant",
         "msg.current": "Aktuell",
         "msg.progress": "Fortschritt",
-        "msg.saved": "Gespart",
         "msg.targetShort": "Zielb.",
         "msg.currentShort": "Akt.",
         "msg.from": "von",
@@ -348,7 +336,6 @@ const translations = {
         "myGoals.noGoals": "No goals yet. Create your first goal!",
 
         // Goal Display
-        "goal.perMonth": "/ Month",
         "goal.reached": "Goal reached 🎉",
         "goal.noMonthly": "No monthly savings",
         "goal.showNotes": "▶ Show notes",
@@ -382,10 +369,6 @@ const translations = {
         "newGoal.accountName": "Account Name",
 
         // Edit Goal
-        "editGoal.title": "Edit Goal",
-        "editGoal.save": "Save",
-        "editGoal.cancel": "Cancel",
-        "editGoal.delete": "Delete Goal",
 
         // Accounts Tab
         "accounts.title": "My Accounts",
@@ -401,11 +384,6 @@ const translations = {
         "editAccount.cancel": "Cancel",
 
         // Deposit Modal
-        "deposit.title": "Deposit",
-        "deposit.amount": "Amount (CHF)",
-        "deposit.comment": "Note (optional)",
-        "deposit.save": "Deposit",
-        "deposit.cancel": "Cancel",
 
         // Transactions
         "transactions.title": "Transactions",
@@ -665,7 +643,6 @@ const translations = {
         "myGoals.noGoals": "Pas d'objectifs. Créez votre premier objectif!",
 
         // Goal Display
-        "goal.perMonth": "/ Mois",
         "goal.reached": "Objectif atteint 🎉",
         "goal.noMonthly": "Pas d'épargne mensuelle",
         "goal.showNotes": "▶ Afficher notes",
@@ -699,10 +676,6 @@ const translations = {
         "newGoal.accountName": "Nom du Compte",
 
         // Edit Goal
-        "editGoal.title": "Modifier Objectif",
-        "editGoal.save": "Enregistrer",
-        "editGoal.cancel": "Annuler",
-        "editGoal.delete": "Supprimer Objectif",
 
         // Accounts Tab
         "accounts.title": "Mes Comptes",
@@ -718,11 +691,6 @@ const translations = {
         "editAccount.cancel": "Annuler",
 
         // Deposit Modal
-        "deposit.title": "Dépôt",
-        "deposit.amount": "Montant (CHF)",
-        "deposit.comment": "Remarque (optionnel)",
-        "deposit.save": "Déposer",
-        "deposit.cancel": "Annuler",
 
         // Transactions
         "transactions.title": "Transactions",
