@@ -5,6 +5,11 @@
    keys defined here win.
    ========================================================= */
 Object.assign(translations.de, {
+    "stages.nextGoal": "Nächstes Ziel",
+    "stages.reachedLabel": "Erreicht ca.",
+    "chart.progress": "Fortschritt",
+    "chart.open": "Noch offen",
+    "chart.deposit": "Einzahlung",
     "stages.title": "Etappen",
     "stages.next": "Nächste Etappe",
     "stages.reached": "erreicht",
@@ -275,6 +280,11 @@ Object.assign(translations.de, {
 });
 
 Object.assign(translations.en, {
+    "stages.nextGoal": "Next goal",
+    "stages.reachedLabel": "Reached approx.",
+    "chart.progress": "Progress",
+    "chart.open": "Still open",
+    "chart.deposit": "Deposit",
     "stages.title": "Stages",
     "stages.next": "Next stage",
     "stages.reached": "reached",
@@ -545,6 +555,11 @@ Object.assign(translations.en, {
 });
 
 Object.assign(translations.fr, {
+    "stages.nextGoal": "Prochain objectif",
+    "stages.reachedLabel": "Atteint vers",
+    "chart.progress": "Progression",
+    "chart.open": "Reste",
+    "chart.deposit": "Versement",
     "stages.title": "Étapes",
     "stages.next": "Prochaine étape",
     "stages.reached": "atteinte",

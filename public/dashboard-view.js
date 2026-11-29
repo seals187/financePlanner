@@ -180,135 +180,259 @@ function renderCategoryBreakdown() {
     return '<div class="dash-card-head"><h3>' + t("dash.byCategory") + '</h3><span class="muted">' + tf("dash.goalsCount", { n: goals.length }) + '</span></div>' + rows;
 }
 
-/* Line chart: balance so far (area) and projection (dashed) with goal markers */
-function renderForecastChart(projection, rangeFrom) {
-    const now = new Date();
-    const historyStart = monthStart(addMonths(rangeFrom, 0) < addMonths(monthStart(now), -12) ? rangeFrom : addMonths(monthStart(now), -12));
-    const history = [];
-    for (let d = historyStart; d <= now; d = addMonths(d, 1)) history.push({ date: d, total: overallProgress(d).saved });
-    const current = overallProgress();
-    history.push({ date: now, total: current.saved });
+/* ---------- Forecast charts ----------
+   Total and single goal share one chart: the Stand month by month as one
+   curve (solid so far, dashed plan), a light fill below, amounts on the
+   left, months below and markers on the curve. Hovering snaps to a month
+   and shows its figures: in a tooltip on the desktop, in the box above
+   the chart on mobile (dragging a finger). */
 
-    const end = projection.points.length ? projection.points[projection.points.length - 1].date : addMonths(monthStart(now), 12);
-    const totalTarget = current.target;
-    const maxY = Math.max(totalTarget, ...history.map(p => p.total), ...projection.points.map(p => p.total), 1);
-    const x = date => ((date - historyStart) / (end - historyStart)) * 1000;
-    const y = value => 280 - (value / maxY) * 250;
-
-    const histPath = history.map((p, i) => (i ? 'L' : 'M') + x(p.date).toFixed(1) + ' ' + y(p.total).toFixed(1)).join(' ');
-    const area = histPath + ' L' + x(now).toFixed(1) + ' 280 L' + x(historyStart).toFixed(1) + ' 280 Z';
-    const projPoints = [{ date: now, total: current.saved }].concat(projection.points.filter(p => p.date > now));
-    const projPath = projPoints.map((p, i) => (i ? 'L' : 'M') + x(p.date).toFixed(1) + ' ' + y(p.total).toFixed(1)).join(' ');
-
-    // Markers where a goal is expected to be reached
-    const markers = goals.filter(g => !isReached(g)).map(g => ({ goal: g, date: forecastDate(g) })).filter(m => m.date && m.date <= end).map(m => {
-        // The point after the Prognose month includes its deposit
-        const point = projection.points.find(p => p.date > m.date) || projection.points[projection.points.length - 1];
-        return '<span class="fc-marker" style="left:' + (x(m.date) / 10) + '%;top:' + (y(point.total) / 3) + '%;--gc:' + goalColor(m.goal) + '" title="' +
-            escapeHtml(m.goal.name) + ' · ' + formatMonthYear(m.date) + '"></span>';
-    }).join("");
-
-    const labels = chartAxisLabels(historyStart, end, x);
-
-    const todayPos = x(now) / 10;
-    return '<div class="dash-card-head"><h3>' + t("dash.forecast") + '</h3>' +
-            '<span class="muted">' + (projection.allReachedAt ? tf("dash.allReachedAt", { date: '<strong>' + formatMonthYear(projection.allReachedAt) + '</strong>' }) : t("dash.notAllPlanned")) + '</span></div>' +
-        '<div class="fc-big sm-only-block"><span class="muted">' + t("dash.allReachedLabel") + '</span><strong>' +
-            (projection.allReachedAt ? projection.allReachedAt.toLocaleDateString(getLocale(), { month: "long", year: "numeric" }) : "–") + '</strong></div>' +
-        '<div class="fc-chart">' +
-            '<span class="fc-goal-label">' + tf("dash.goalLine", { amount: plainNumber(totalTarget) }) + '</span>' +
-            '<svg viewBox="0 0 1000 300" preserveAspectRatio="none" role="img" aria-label="' + t("dash.forecast") + '">' +
-                '<line x1="0" x2="1000" y1="' + y(totalTarget) + '" y2="' + y(totalTarget) + '" class="fc-target"/>' +
-                '<path d="' + area + '" class="fc-area"/>' +
-                '<path d="' + histPath + '" class="fc-line"/>' +
-                '<path d="' + projPath + '" class="fc-proj"/>' +
-                '<line x1="' + x(now) + '" x2="' + x(now) + '" y1="20" y2="280" class="fc-today"/>' +
-            '</svg>' +
-            markers +
-            '<span class="fc-today-label" style="left:' + todayPos + '%">' + t("tl.today") + '</span>' +
-        '</div>' +
-        '<div class="fc-axis">' + labels + '</div>';
-}
-
-/* X labels: first month, years, last month */
-function chartAxisLabels(start, end, x) {
-    let labels = '<span style="left:0%;transform:none">' + formatMonthYear(start) + '</span>';
-    for (let year = start.getFullYear() + 1; year <= end.getFullYear(); year++) {
-        const pos = x(new Date(year, 0, 1)) / 10;
-        if (pos > 12 && pos < 75) labels += '<span style="left:' + pos + '%">' + year + '</span>';
+/* Gesamtfortschritt month by month: the real Stand at the end of each past
+   month, then the plans of the counted goals until the last Prognose.
+   [{ date, value, deposit, current }] (deposit = change in that month) */
+function totalChartSeries(projection, rangeFrom) {
+    const thisMonth = monthStart(new Date());
+    const start = rangeFrom < addMonths(thisMonth, -12) ? monthStart(rangeFrom) : addMonths(thisMonth, -12);
+    const endOf = date => overallProgress(new Date(addMonths(date, 1).getTime() - 1)).saved;
+    const series = [];
+    let previous = overallProgress(new Date(start.getTime() - 1)).saved;
+    for (let date = start; date < thisMonth; date = addMonths(date, 1)) {
+        const value = endOf(date);
+        series.push({ date, value, deposit: value - previous });
+        previous = value;
     }
-    return labels + '<span style="left:100%;transform:translateX(-100%)">' + formatMonthYear(end) + '</span>';
+    // projection.points[k] is the planned Stand at the start of month k
+    const points = projection.points;
+    for (let k = 0; k + 1 < points.length; k++) {
+        const value = points[k + 1].total;
+        series.push({ date: points[k].date, value, deposit: value - previous, current: k === 0 });
+        previous = value;
+    }
+    if (!series.some(p => p.current)) series.push({ date: thisMonth, value: overallProgress().saved, deposit: 0, current: true });
+    return series;
 }
 
-/* Chart of one goal: Stand so far (area), plan (dashed) and its Etappen */
-function renderGoalChart(goal, plan, stages) {
-    const now = new Date();
-    const thisMonth = monthStart(now);
-    const days = movementsOf(goal.id).map(m => m.date).sort();
+/* One goal month by month: the real Stand at the end of each past month,
+   this month and its plan until the Prognose */
+function goalChartSeries(goal, plan) {
+    const thisMonth = monthStart(new Date());
+    const moves = movementsOf(goal.id);
+    const days = moves.map(m => m.date).sort();
     let start = days.length ? monthStart(parseIso(days[0])) : thisMonth;
     if (start < addMonths(thisMonth, -12)) start = addMonths(thisMonth, -12);
+    const moved = (a, b) => moves.filter(m => parseIso(m.date) >= a && parseIso(m.date) < b).reduce((s, m) => s + m.amount, 0);
 
-    const history = [];
-    for (let d = start; d < now; d = addMonths(d, 1)) history.push({ date: d, total: Ledger.balance(book(), goal.id, { at: d }) });
-    history.push({ date: now, total: plan.saved });
-
-    // Planned Stand at the start of each month until the month after the Prognose
-    const planMonths = plan.forecast ? monthsBetween(thisMonth, plan.forecast) + 1 : plan.months.length;
-    const projection = [{ date: now, total: plan.saved }];
-    for (let k = 1; k <= Math.min(planMonths, 240); k++) {
-        const date = addMonths(thisMonth, k);
-        projection.push({ date, total: Plan.balanceBefore(plan, date) });
+    const series = [];
+    for (let date = start; date < thisMonth; date = addMonths(date, 1)) {
+        const end = addMonths(date, 1);
+        series.push({ date, value: Ledger.balance(book(), goal.id, { at: new Date(end.getTime() - 1) }), deposit: moved(date, end) });
     }
-    const end = projection.length > 1 ? projection[projection.length - 1].date : addMonths(thisMonth, 12);
-    const maxY = Math.max(goal.target, ...history.map(p => p.total), 1);
-    const span = Math.max(end - start, 1);
-    const x = date => ((date - start) / span) * 1000;
-    const y = value => 280 - (value / maxY) * 250;
-    const path = points => points.map((p, i) => (i ? 'L' : 'M') + x(p.date).toFixed(1) + ' ' + y(p.total).toFixed(1)).join(' ');
+    // This month: what is already there plus what is still planned for it
+    const planned = plan.months.length && plan.months[0].key === monthKey(thisMonth) ? plan.months[0] : null;
+    series.push({
+        date: thisMonth, value: planned ? planned.balance : plan.saved,
+        deposit: moved(thisMonth, addMonths(thisMonth, 1)) + (planned ? planned.amount : 0), current: true
+    });
+    plan.months.filter(m => m !== planned).forEach(m => series.push({ date: m.date, value: m.balance, deposit: m.amount }));
+    return series;
+}
 
-    const histPath = path(history);
-    const area = histPath + ' L' + x(now).toFixed(1) + ' 280 L' + x(start).toFixed(1) + ' 280 Z';
+/* Round step for about `parts` grid lines: 1, 2, 2.5, 5 × 10^n */
+function niceStep(max, parts = 4) {
+    const raw = Math.max(max / parts, 1);
+    const power = Math.pow(10, Math.floor(Math.log10(raw)));
+    const n = raw / power;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * power;
+}
 
-    // Etappen: reached ones on the history, planned ones on the projection.
-    // A planned Etappe is reached with the deposit of its month, so it sits
-    // at the start of the following month. Labels only where there is room.
-    let lastLabel = -1000;
-    const markers = stages.map(s => {
-        let date;
-        let value;
-        if (s.reached) {
-            if (!s.day) return "";
-            date = parseIso(s.day);
-            value = s.amount;
-            if (date < start) return "";
-        } else if (s.date) {
-            date = addMonths(s.date, 1);
-            value = Plan.balanceBefore(plan, date);
-        } else {
-            return "";
-        }
-        const left = x(date);
-        const showLabel = !s.isTarget && left - lastLabel >= 60;
+let chartData = null; // the chart on screen, for the hover
+
+/* chart: { series, target, color, marks: [{ index, cls, label, color, title }],
+            summary (html of the mobile box), next(i) -> html for the tooltip } */
+function renderChart(chart) {
+    const { series, target } = chart;
+    const n = series.length;
+    const currentIndex = Math.max(0, series.findIndex(p => p.current));
+    const maxValue = Math.max(target, ...series.map(p => p.value), 1);
+    const step = niceStep(maxValue);
+    const top = maxValue * 1.08;
+    const xp = i => (n > 1 ? (i / (n - 1)) * 100 : 50);
+    const yp = v => (1 - v / top) * 100;
+    chartData = { ...chart, top };
+
+    let grid = "";
+    let yLabels = "";
+    for (let v = 0; v <= maxValue; v += step) {
+        grid += '<line x1="0" x2="1000" y1="' + yp(v) * 10 + '" y2="' + yp(v) * 10 + '" class="gch-grid"/>';
+        yLabels += '<span style="top:' + yp(v) + '%">' + shortAmount(v) + '</span>';
+    }
+
+    const pts = series.map((p, i) => xp(i) * 10 + ' ' + yp(p.value) * 10);
+    const line = list => list.map((p, i) => (i ? 'L' : 'M') + p).join(' ');
+    const area = line(pts) + ' L' + xp(n - 1) * 10 + ' 1000 L' + xp(0) * 10 + ' 1000 Z';
+
+    // Markers, labels only where there is room
+    let lastLabel = -100;
+    const marks = chart.marks.filter(m => m.index >= 0).sort((a, b) => a.index - b.index).map(m => {
+        const left = xp(m.index);
+        const showLabel = m.label && left - lastLabel >= 8;
         if (showLabel) lastLabel = left;
-        const when = s.reached ? formatShortDate(s.day) : formatMonthYear(s.date);
-        return '<span class="fc-marker stage' + (s.reached ? ' filled' : '') + (s.isTarget ? ' target' : '') + '" style="left:' + (left / 10) + '%;top:' + (y(value) / 3) + '%" ' +
-            'title="' + plainNumber(s.amount) + ' · ' + when + '">' +
-            (showLabel ? '<b>' + shortAmount(s.amount) + '</b>' : '') + '</span>';
+        return '<span class="gch-mark ' + (m.cls || '') + '" style="left:' + left + '%;top:' + yp(series[m.index].value) + '%' + (m.color ? ';--gc:' + m.color : '') + '"' +
+            (m.title ? ' title="' + escapeHtml(m.title) + '"' : '') + '>' + (showLabel ? '<b>' + m.label + '</b>' : '') + '</span>';
+    }).join("") + '<span class="gch-mark now" style="left:' + xp(currentIndex) + '%;top:' + yp(series[currentIndex].value) + '%"></span>';
+
+    // Months: every k-th month, January and the ends with their year.
+    // Mobile shows initials, so more months fit.
+    const k = [1, 2, 3, 6, 12, 24].find(k => n / k <= (isMobileView() ? 16 : 13)) || 24;
+    const xLabels = series.map((p, i) => {
+        const edge = i === 0 || i === n - 1;
+        const aligned = k <= 12 ? p.date.getMonth() % k === 0 : p.date.getMonth() === 0 && p.date.getFullYear() % 2 === 0;
+        if (!edge && (!aligned || i < k * 0.75 || n - 1 - i < k * 0.75)) return "";
+        const jan = p.date.getMonth() === 0;
+        const year = p.date.getFullYear();
+        return '<span class="' + (jan ? 'jan' : '') + (i === 0 ? ' first' : i === n - 1 ? ' last' : '') + '" style="left:' + xp(i) + '%">' +
+            '<i class="long">' + formatMonthName(p.date) + '</i><i class="short">' + formatMonthName(p.date).charAt(0) + '</i>' +
+            (jan || edge ? '<small><i class="long">' + year + '</i><i class="short">' + String(year).slice(2) + '</i></small>' : '') + '</span>';
     }).join("");
 
-    return '<div class="fc-chart goal-chart" style="--gc:' + goalColor(goal) + '">' +
-            '<span class="fc-goal-label">' + tf("dash.goalLine", { amount: plainNumber(goal.target) }) + '</span>' +
-            '<svg viewBox="0 0 1000 300" preserveAspectRatio="none" role="img" aria-label="' + t("dash.forecast") + '">' +
-                '<line x1="0" x2="1000" y1="' + y(goal.target) + '" y2="' + y(goal.target) + '" class="fc-target"/>' +
-                '<path d="' + area + '" class="fc-area"/>' +
-                '<path d="' + histPath + '" class="fc-line"/>' +
-                (projection.length > 1 ? '<path d="' + path(projection) + '" class="fc-proj"/>' : '') +
-                (x(now) > 5 ? '<line x1="' + x(now) + '" x2="' + x(now) + '" y1="20" y2="280" class="fc-today"/>' : '') +
-            '</svg>' +
-            markers +
-            '<span class="fc-today-label" style="left:' + (x(now) / 10) + '%">' + t("tl.today") + '</span>' +
-        '</div>' +
-        '<div class="fc-axis">' + chartAxisLabels(start, end, x) + '</div>';
+    return '<div class="gch-sum" style="--gc:' + chart.color + '"><div class="gch-sum-rest">' + chart.summary + '</div><div class="gch-sum-live"></div></div>' +
+        '<div class="gch" style="--gc:' + chart.color + '">' +
+            '<div class="gch-y">' + yLabels + '<span class="gch-ypill"></span></div>' +
+            '<div class="gch-plot" onpointermove="chartMove(event)" onpointerdown="chartMove(event)" onpointerleave="chartLeave(event)">' +
+                '<svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="' + t("dash.forecast") + '">' +
+                    '<defs><linearGradient id="gch-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="gch-fill-top"/><stop offset="1" class="gch-fill-bottom"/></linearGradient></defs>' +
+                    grid +
+                    '<line x1="0" x2="1000" y1="' + yp(target) * 10 + '" y2="' + yp(target) * 10 + '" class="gch-target"/>' +
+                    '<path d="' + area + '" fill="url(#gch-fill)"/>' +
+                    '<path d="' + line(pts.slice(0, currentIndex + 1)) + '" class="gch-line"/>' +
+                    (n - 1 > currentIndex ? '<path d="' + line(pts.slice(currentIndex)) + '" class="gch-line plan"/>' : '') +
+                '</svg>' +
+                '<span class="gch-target-label" style="top:' + yp(target) + '%">' + tf("dash.goalLine", { amount: plainNumber(target) }) + '</span>' +
+                marks +
+                '<span class="gch-vline"></span><span class="gch-dot"></span><div class="gch-tip"></div>' +
+            '</div>' +
+            '<div></div><div class="gch-x">' + xLabels + '<span class="gch-xpill"></span></div>' +
+        '</div>';
+}
+
+/* Hover: snap to the nearest month and show its figures */
+function chartMove(event) {
+    const data = chartData;
+    const plot = event.currentTarget;
+    const chart = plot.closest(".gch");
+    if (!data || !chart) return;
+    const { series, target, top } = data;
+    const n = series.length;
+    const rect = plot.getBoundingClientRect();
+    const i = Math.min(n - 1, Math.max(0, Math.round(((event.clientX - rect.left) / rect.width) * (n - 1))));
+    const p = series[i];
+    const left = n > 1 ? (i / (n - 1)) * 100 : 50;
+    const topPct = (1 - p.value / top) * 100;
+    const percent = Math.round(target > 0 ? Math.min(p.value / target, 1) * 100 : 0);
+    const open = plainNumber(Math.max(target - p.value, 0));
+    const deposit = Math.round(p.deposit);
+    const signed = (deposit > 0 ? '+' : deposit < 0 ? '−' : '') + plainNumber(Math.abs(deposit));
+    const month = p.date.toLocaleDateString(getLocale(), { month: "long", year: "numeric" });
+
+    const tip = chart.querySelector(".gch-tip");
+    tip.innerHTML =
+        '<div class="gch-tip-month">' + month + (p.current ? ' · ' + t("tl.today") : '') + '</div>' +
+        '<div class="gch-tip-value">' + money(p.value) + '</div>' +
+        '<dl><dt>' + t("chart.progress") + '</dt><dd>' + percent + ' %</dd>' +
+            '<dt>' + t("chart.open") + '</dt><dd>' + open + '</dd>' +
+            '<dt>' + t("chart.deposit") + '</dt><dd class="gch-tip-deposit">' + signed + '</dd></dl>' +
+        (data.next ? data.next(i) : '');
+    tip.classList.toggle("left", left > 55);
+    tip.style.left = left + "%";
+
+    // Mobile: the box above the chart shows the month
+    const box = chart.previousElementSibling;
+    if (box && box.classList.contains("gch-sum")) {
+        box.querySelector(".gch-sum-live").innerHTML =
+            '<div><span class="muted">' + month + '</span><strong>' + money(p.value) + '</strong></div>' +
+            '<div class="right"><span>' + percent + ' % · ' + tf("rest.label", { amount: '<b>' + open + '</b>' }) + '</span>' +
+                (deposit !== 0 ? '<em>' + signed + ' ' + t("form.perMonthShort") + '</em>' : '') + '</div>';
+        box.classList.add("live");
+    }
+
+    chart.querySelector(".gch-vline").style.left = left + "%";
+    const dot = chart.querySelector(".gch-dot");
+    dot.style.left = left + "%";
+    dot.style.top = topPct + "%";
+    const ypill = chart.querySelector(".gch-ypill");
+    ypill.textContent = shortAmount(p.value);
+    ypill.style.top = topPct + "%";
+    const xpill = chart.querySelector(".gch-xpill");
+    xpill.textContent = formatMonthName(p.date) + " " + String(p.date.getFullYear()).slice(2);
+    xpill.style.left = left + "%";
+    chart.classList.add("hover");
+}
+
+function chartLeave(event) {
+    const chart = event.currentTarget.closest(".gch");
+    if (!chart) return;
+    chart.classList.remove("hover");
+    const box = chart.previousElementSibling;
+    if (box && box.classList.contains("gch-sum")) box.classList.remove("live");
+}
+
+const monthIndexIn = (series, date) => series.findIndex(p => p.date.getTime() === monthStart(date).getTime());
+
+/* Gesamtfortschritt: the goals sit on the curve in the month of their Prognose */
+function renderForecastChart(projection, rangeFrom) {
+    const series = totalChartSeries(projection, rangeFrom);
+    const progress = overallProgress();
+    const upcoming = goals.filter(g => !isReached(g)).map(g => ({ goal: g, date: forecastDate(g) })).filter(x => x.date)
+        .map(x => ({ ...x, index: monthIndexIn(series, x.date) })).filter(x => x.index >= 0);
+    const all = projection.allReachedAt;
+
+    const chart = {
+        series,
+        target: progress.target,
+        color: "var(--accent)",
+        marks: upcoming.map(x => ({ index: x.index, cls: "target", color: goalColor(x.goal), title: x.goal.name + ' · ' + formatMonthYear(x.date) })),
+        summary: '<span class="muted">' + t("dash.allReachedLabel") + '</span><strong>' + (all ? formatMonthYear(all) : '–') + '</strong>',
+        next: i => {
+            const next = upcoming.filter(x => x.index > i).sort((a, b) => a.index - b.index)[0];
+            const now = upcoming.filter(x => x.index === i).map(x => escapeHtml(x.goal.name));
+            return (now.length ? '<div class="gch-tip-next">' + icon("check", 12) + ' ' + now.join(", ") + '</div>' : '') +
+                (next ? '<div class="gch-tip-next">' + t("stages.nextGoal") + ' <strong>' + escapeHtml(next.goal.name) + '</strong> ' + tf("dash.inMonths", { n: next.index - i }) + '</div>' : '');
+        }
+    };
+    return '<div class="dash-card-head"><h3>' + t("dash.forecast") + '</h3>' +
+            '<span class="muted">' + (all ? tf("dash.allReachedAt", { date: '<strong>' + formatMonthYear(all) + '</strong>' }) : t("dash.notAllPlanned")) + '</span></div>' +
+        renderChart(chart);
+}
+
+/* One goal: its Etappen on the curve, the target as a ring */
+function renderGoalChart(goal, plan, stages) {
+    const series = goalChartSeries(goal, plan);
+    const marks = stages.map(s => {
+        const when = s.reached ? (s.day ? parseIso(s.day) : null) : s.date;
+        return {
+            index: when ? monthIndexIn(series, when) : -1,
+            cls: (s.isTarget ? 'target' : '') + (s.reached ? ' reached' : ''),
+            label: s.isTarget ? '' : plainNumber(s.amount)
+        };
+    });
+    const chart = {
+        series,
+        target: goal.target,
+        color: goalColor(goal),
+        marks,
+        summary: plan.forecast
+            ? '<span class="muted">' + t("stages.reachedLabel") + '</span><strong>' + formatMonthYear(plan.forecast) + '</strong>'
+            : '<span class="muted">' + t("stages.notPlanned") + '</span>',
+        next: i => {
+            const value = series[i].value;
+            const next = stages.find(s => s.amount > value);
+            if (!next) return '';
+            const j = series.findIndex((q, index) => index > i && q.value >= next.amount);
+            return '<div class="gch-tip-next">' + t("stages.next") + ' <strong>' + plainNumber(next.amount) + '</strong>' +
+                (j > i ? ' ' + tf("dash.inMonths", { n: j - i }) : '') + '</div>';
+        }
+    };
+    return renderChart(chart);
 }
 
 /* Etappen as a list: amount, month, "in N Mt." / reached / Ziel */

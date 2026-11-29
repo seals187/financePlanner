@@ -312,7 +312,12 @@ function renderTimeline(list) {
             '" style="--gc:' + goalDisplayColor(goal) + '" onclick="selectGoal(' + goal.id + ')">' +
                 '<div class="tl-label">' +
                     '<span class="gicon">' + goalIconSvg(goal, 16) + '</span>' +
-                    '<div class="tl-label-text"><div class="tl-name">' + escapeHtml(goal.name) + '</div><div class="tl-pct">' + (bar.reached ? t("detail.reached") : Math.round(pct) + '% · ' + restHtml(goalRest(goal))) + '</div></div>' +
+                    '<div class="tl-label-text"><div class="tl-name">' + escapeHtml(goal.name) + '</div>' +
+                        (bar.reached
+                            ? '<div class="tl-pct">' + t("detail.reached") + '</div>'
+                            : '<div class="tl-pct">' + Math.round(pct) + '%</div><div class="tl-pct">' + restHtml(goalRest(goal)) + '</div>' +
+                              (goal.monthly > 0 ? '<div class="tl-pct">' + money(goal.monthly) + t("form.perMonthShort") + '</div>' : '')) +
+                    '</div>' +
                 '</div>' +
                 '<div class="tl-track">' +
                     '<div class="tl-bar' + (bar.marker === null ? ' open-ended' : '') + '" style="left:' + bar.left + '%;width:' + bar.width + '%">' +
@@ -350,8 +355,7 @@ function renderGoalCards(list) {
     let yearLabels = "";
     for (let y = from.getFullYear() + 1; y <= range.end.getFullYear(); y++) {
         const left = positionIn(range, new Date(y, 0, 1), from);
-        // Keep the right end free for the remaining amount
-        if (left > 14 && left < 74) yearLabels += '<span style="left:' + left + '%">' + y + '</span>';
+        if (left > 14 && left < 90) yearLabels += '<span style="left:' + left + '%">' + y + '</span>';
     }
 
     return '<div class="gcards">' + list.map(goal => {
@@ -364,7 +368,9 @@ function renderGoalCards(list) {
             '<div class="gcard-head">' +
                 '<span class="gicon">' + goalIconSvg(goal, 18) + '</span>' +
                 '<div class="gcard-title"><div class="gcard-name">' + escapeHtml(goal.name) + '</div><div class="gcard-sub">' + goalSubtitle(goal) + excludedHint(goal) + '</div></div>' +
-                '<div class="gcard-pct">' + (reached ? icon("check", 20) : Math.round(pct) + '%') + '</div>' +
+                '<div class="gcard-side"><div class="gcard-pct">' + (reached ? icon("check", 20) : Math.round(pct) + '%') + '</div>' +
+                    (reached ? '' : '<div class="gcard-meta">' + restHtml(goalRest(goal)) + '</div>' +
+                        (goal.monthly > 0 ? '<div class="gcard-meta">' + money(goal.monthly) + t("form.perMonthShort") + '</div>' : '')) + '</div>' +
             '</div>' +
             '<div class="mini-tl">' +
                 (reached ? '' : '<span class="mini-today"></span>') +
@@ -373,8 +379,7 @@ function renderGoalCards(list) {
             '</div>' +
             (reached
                 ? '<div class="mini-labels"><span class="first">' + money(savedForGoal(goal.id)) + '</span></div>'
-                : '<div class="mini-labels"><span class="first">' + t("tl.today") + '</span>' + yearLabels +
-                    '<span class="last">' + restHtml(goalRest(goal)) + '</span></div>') +
+                : '<div class="mini-labels"><span class="first">' + t("tl.today") + '</span>' + yearLabels + '</div>') +
             (open ? '<div class="gcard-body" onclick="event.stopPropagation()">' + renderGoalBody(goal, true) + '</div>' : '') +
         '</div>';
     }).join("") + '</div>';
