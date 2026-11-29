@@ -78,7 +78,7 @@ function renderSettings() {
 
 /* Mobile "Mehr" overview */
 function renderMoreList() {
-    const total = goals.reduce((s, g) => s + savedForGoal(g.id), 0);
+    const total = overallProgress().saved;
     const row = s => '<button type="button" class="more-row" onclick="openSettingsSection(\'' + s.id + '\')">' +
         '<span class="more-icon" style="--gc:' + paletteColor(s.color) + '">' + icon(s.icon, 16) + '</span>' +
         '<span class="more-label">' + t("set." + s.id) + '</span><span class="more-value">' + escapeHtml(settingsSummary(s.id)) + '</span>' + icon("chevronRight", 16) + '</button>';

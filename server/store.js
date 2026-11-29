@@ -1,7 +1,9 @@
 /* =========================================================
    DATA STORE
    The household data lives in DATA_DIR/financeplanner.json.
-   Older data versions are migrated on load (after a backup).
+   Every read and write passes through migrate() (server/migrate.js),
+   so stored data is always normalized v2. Older data versions are
+   migrated on load (after a backup).
    ========================================================= */
 const fs = require('fs');
 const path = require('path');
@@ -31,15 +33,9 @@ function loadData() {
     return data;
 }
 
-/* Save data; imported or restored data is migrated first */
-function saveData(data, { migrate: shouldMigrate = false } = {}) {
-    writeJsonAtomic(DATA_FILE, shouldMigrate ? migrate(data).data : data);
+/* Save data (any version); it is migrated and normalized first */
+function saveData(data) {
+    writeJsonAtomic(DATA_FILE, migrate(data).data);
 }
 
-/* Shape check so an outdated or broken client cannot wipe the data */
-function isValidData(data) {
-    return Boolean(data) && typeof data === 'object' && data.version === 2 &&
-        ['accounts', 'goals', 'deposits', 'transfers'].every(key => Array.isArray(data[key]));
-}
-
-module.exports = { DATA_FILE, loadData, saveData, isValidData };
+module.exports = { DATA_FILE, loadData, saveData };

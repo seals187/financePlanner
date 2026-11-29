@@ -108,23 +108,6 @@ function money(n, { exact = false, sign = false } = {}) {
     return settings.numberFormat === "suffix" ? number + " " + currency : currency + " " + number;
 }
 
-/* Older code paths use chf(); it follows the number format as well */
-function chf(n) {
-    return money(n);
-}
-
-function chfExact(n) {
-    return money(n, { exact: true });
-}
-
-function todayIso() {
-    const d = new Date();
-    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-}
-
-function parseIso(isoDate) {
-    return new Date(isoDate + "T12:00:00");
-}
 
 /* Long date, e.g. "31. Juli 2028" */
 function formatDate(isoDate) {
@@ -169,78 +152,48 @@ function escapeHtml(value) {
         .replace(/'/g, "&#39;");
 }
 
-let idCounter = 0;
-function newId() {
-    idCounter = (idCounter + 1) % 1000;
-    return Date.now() * 1000 + idCounter;
+/* ---------- 4. DATA ----------
+   The household data lives in the four globals above. Domain rules sit
+   in ledger.js (Haushaltsbuch: Stand, Bewegungen, Gesamtfortschritt,
+   commands) and plan.js (Prognose, Nötige Rate); the functions here bind
+   them to the current data for the views. */
+
+/* The current data as a ledger book */
+function book() {
+    return { accounts, goals, deposits, transfers };
 }
 
-function monthStart(date) {
-    return new Date(date.getFullYear(), date.getMonth(), 1);
+/* Apply the result of a ledger command: take over the new book, save it and
+   re-render. Returns null, or the error message when a rule was broken. */
+function commit(result) {
+    if (result.error) return ledgerErrorText(result);
+    ({ accounts, goals, deposits, transfers } = result.book);
+    save();
+    render();
+    return null;
 }
 
-function addMonths(date, months) {
-    return new Date(date.getFullYear(), date.getMonth() + months, 1);
+/* Like commit(), but shows a broken rule as an alert. Returns true on success. */
+function commitOrAlert(result) {
+    const error = commit(result);
+    if (error) alert(error);
+    return !error;
 }
 
-function monthsBetween(from, to) {
-    return (to.getFullYear() - from.getFullYear()) * 12 + to.getMonth() - from.getMonth();
-}
-
-function monthKey(date) {
-    return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0");
-}
-
-/* First month in which a goal's plan runs: its start month, or this month */
-function planStart(goal) {
-    return monthStart(isGoalInFuture(goal) ? parseIso(goal.startDate) : new Date());
-}
-
-/* Planned deposit of a goal in a calendar month: the forecast override for
-   that month (prognoseOverrides["YYYY-MM"], e.g. a 13th salary in December),
-   otherwise the monthly rate */
-function plannedAmount(goal, date) {
-    const override = goal.prognoseOverrides && goal.prognoseOverrides[monthKey(date)];
-    return override > 0 ? override : (goal.monthly || 0);
-}
-
-/* Monthly rate needed to save `rest` from the start month until (not incl.)
-   the target month. Months with a forecast override (e.g. a 13th salary)
-   pay that amount instead of the rate, so only the other months share the
-   rest. Returns { amount } or { overdue: true } when the target month is
-   not after the start month. */
-function neededRate(rest, start, targetDate, overrides = {}) {
-    const months = monthsBetween(start, monthStart(targetDate));
-    if (months <= 0) return { overdue: true };
-    let fixed = 0;
-    let free = 0;
-    for (let m = 0; m < months; m++) {
-        const override = overrides[monthKey(addMonths(start, m))];
-        if (override > 0) fixed += override;
-        else free++;
+function ledgerErrorText(result) {
+    switch (result.error) {
+        case "amountInvalid": return t("history.amountInvalid");
+        case "notActive": return tf("deposit.notActive", { date: formatMonthYear(parseIso(result.startDate)) });
+        case "sameGoal": return t("transfer.sameGoal");
+        case "tooMuch": return tf("transfer.tooMuch", { amount: money(result.available, { exact: true }) });
+        case "wouldGoNegative": return tf("ledger.wouldGoNegative", { name: result.goalName, amount: money(result.balance, { exact: true }) });
+        case "duplicateName": return t("accounts.duplicate");
+        case "nameRequired": return t("form.errName");
+        case "targetInvalid": return t("form.errTarget");
+        default: return t("msg.saveFailed");
     }
-    const left = rest - fixed;
-    if (left <= 0) return { amount: 0 };
-    // Every month has an override and they are not enough: the gap is still open
-    return { amount: Math.ceil(free > 0 ? left / free : left) };
 }
 
-/* Older versions keyed overrides by month number counted from the current
-   month ("1" = this month), so they shifted every month. Pin them to
-   calendar months, counted from today as the best guess. */
-function normalizePrognoseOverrides(goal) {
-    const overrides = goal.prognoseOverrides;
-    if (!overrides) return;
-    const start = planStart(goal);
-    const result = {};
-    Object.entries(overrides).forEach(([key, amount]) => {
-        if (/^\d+$/.test(key)) result[monthKey(addMonths(start, Number(key) - 1))] = amount;
-        else result[key] = amount;
-    });
-    goal.prognoseOverrides = result;
-}
-
-/* ---------- 4. DATA HELPERS ---------- */
 function goalById(id) {
     return goals.find(g => g.id === id) || null;
 }
@@ -253,58 +206,72 @@ function goalsOfAccount(accountId) {
     return goals.filter(g => g.accountId === accountId);
 }
 
-/* Current balance of a goal: deposits plus incoming minus outgoing transfers */
-function savedForGoal(goalId) {
-    let sum = 0;
-    for (const d of deposits) if (d.goalId === goalId) sum += d.amount;
-    for (const tr of transfers) {
-        if (tr.toGoalId === goalId) sum += tr.amount;
-        if (tr.fromGoalId === goalId) sum -= tr.amount;
-    }
-    return Math.round(sum * 100) / 100;
-}
-
 /* Goals without an account (accountId null) */
 function goalsWithoutAccount() {
     return goals.filter(g => !accountById(g.accountId));
 }
 
-/* Whether a goal's money counts towards the overall progress on the dashboard */
-function isCountedInTotal(goal) {
-    return goal.countsInTotal !== false;
-}
-
-function countedGoals() {
-    return goals.filter(isCountedInTotal);
-}
-
-/* Balance of the given goals at the end of a day (deposits and transfers) */
-function balanceOfGoalsAt(list, date) {
-    const ids = new Set(list.map(g => g.id));
-    let sum = 0;
-    for (const d of deposits) if (ids.has(d.goalId) && parseIso(d.date) <= date) sum += d.amount;
-    for (const tr of transfers) {
-        if (parseIso(tr.date) > date) continue;
-        if (ids.has(tr.toGoalId)) sum += tr.amount;
-        if (ids.has(tr.fromGoalId)) sum -= tr.amount;
-    }
-    return sum;
+/* Stand of a goal */
+function savedForGoal(goalId) {
+    return Ledger.balance(book(), goalId);
 }
 
 function accountBalance(accountId) {
     return goalsOfAccount(accountId).reduce((sum, g) => sum + savedForGoal(g.id), 0);
 }
 
-function isGoalActive(goal) {
-    return !goal.startDate || parseIso(goal.startDate) <= new Date();
-}
-
-function isGoalInFuture(goal) {
-    return Boolean(goal.startDate) && parseIso(goal.startDate) > new Date();
+function movementsOf(goalId) {
+    return Ledger.movements(book(), goalId);
 }
 
 function isReached(goal) {
-    return goal.target > 0 && savedForGoal(goal.id) >= goal.target;
+    return Ledger.isReached(book(), goal);
+}
+
+function reachedDate(goal) {
+    return Ledger.reachedDate(book(), goal);
+}
+
+function isGoalActive(goal) {
+    return Ledger.isActive(goal);
+}
+
+function isGoalInFuture(goal) {
+    return !Ledger.isActive(goal);
+}
+
+function isCountedInTotal(goal) {
+    return Ledger.countsInTotal(goal);
+}
+
+/* Gesamtfortschritt, optionally at the end of the day `at` */
+function overallProgress(at = null) {
+    return Ledger.overallProgress(book(), { at });
+}
+
+/* Real deposits (no Startguthaben) inside [from, to) */
+function realDepositsBetween(from, to, goalList = goals) {
+    return Ledger.realDepositsBetween(book(), from, to, goalList);
+}
+
+/* Plan of a goal (see plan.js); `overrides` replaces the stored forecast overrides */
+function goalPlan(goal, overrides) {
+    return Plan.planGoal(goal, savedForGoal(goal.id), overrides ? { overrides } : {});
+}
+
+/* Prognose month, or null when reached or not planned */
+function forecastDate(goal) {
+    return goalPlan(goal).forecast;
+}
+
+/* { amount } | { overdue: true } | null */
+function neededMonthly(goal) {
+    return goalPlan(goal).needed;
+}
+
+/* Planned deposit of a goal in the current month */
+function plannedThisMonth(goal) {
+    return Plan.plannedAmount(goal, new Date());
 }
 
 /* Colour key of a category; custom categories get a stable palette slot */
@@ -326,58 +293,35 @@ function goalColor(goal) {
     return paletteColor(goalColorKey(goal));
 }
 
-/* All movements of a goal, newest first:
-   { kind: "deposit" | "initial" | "in" | "out", id, date, amount (signed), comment, goalId, otherGoalId } */
-function movementsOf(goalId) {
-    const list = [];
-    deposits.filter(d => d.goalId === goalId).forEach(d => list.push({
-        kind: d.kind === "initial" ? "initial" : "deposit", id: d.id, date: d.date, amount: d.amount, comment: d.comment || "", goalId
-    }));
-    transfers.forEach(tr => {
-        if (tr.toGoalId === goalId) list.push({ kind: "in", id: tr.id, date: tr.date, amount: tr.amount, comment: tr.comment || "", goalId, otherGoalId: tr.fromGoalId });
-        if (tr.fromGoalId === goalId) list.push({ kind: "out", id: tr.id, date: tr.date, amount: -tr.amount, comment: tr.comment || "", goalId, otherGoalId: tr.toGoalId });
-    });
-    return list.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
-}
-
-/* Date on which the goal's balance first reached the target (or null) */
-function reachedDate(goal) {
-    if (!isReached(goal)) return null;
-    const chronological = movementsOf(goal.id).reverse();
-    let sum = 0;
-    for (const m of chronological) {
-        sum += m.amount;
-        if (sum >= goal.target) return m.date;
-    }
-    return chronological.length ? chronological[chronological.length - 1].date : todayIso();
-}
-
-/* Real deposits (no initial balances, no transfers) inside [from, to) */
-function realDepositsBetween(from, to, goalList = goals) {
-    const ids = new Set(goalList.map(g => g.id));
-    return deposits.filter(d => d.kind !== "initial" && ids.has(d.goalId) && parseIso(d.date) >= from && parseIso(d.date) < to);
-}
-
-/* Sum of monthly rates of all active (not reached) goals */
+/* Sum of monthly rates of the goals that are running (started, not reached) */
 function totalMonthlyRate(list = goals) {
-    return list.filter(g => !isReached(g)).reduce((sum, g) => sum + (g.monthly || 0), 0);
+    return list.filter(g => isGoalActive(g) && !isReached(g)).reduce((sum, g) => sum + (g.monthly || 0), 0);
 }
 
 /* ---------- 5. LOAD & SAVE ---------- */
+
+/* Store the whole book. When that fails, the user is told and the last
+   saved state is loaded again, so nothing unsaved stays on screen. */
 function save() {
-    return api("/api/data", { method: "POST", body: { version: 2, accounts, goals, deposits, transfers } })
-        .catch(e => {
+    return api("/api/data", { method: "POST", body: { version: 2, ...book() } })
+        .catch(async e => {
             console.error("Saving failed:", e);
-            if (e.message !== "unauthorized") alert(t("msg.saveFailed"));
+            if (e.message === "unauthorized") return;
+            alert(t("msg.saveFailed"));
+            try {
+                await loadData();
+            } catch (loadError) {
+                console.error("Reloading failed:", loadError);
+            }
+            render();
         });
 }
 
+/* The server normalizes the data (see server/migrate.js) */
 async function loadData() {
     const data = await api("/api/data");
     accounts = data.accounts || [];
     goals = data.goals || [];
-    goals.forEach(normalizePrognoseOverrides);
-    goals.forEach(g => { if (!accountById(g.accountId)) g.accountId = null; });
     deposits = data.deposits || [];
     transfers = data.transfers || [];
 }
@@ -499,15 +443,14 @@ function fillDepositModal(goal) {
     document.getElementById("deposit-goal-name").textContent = goal.name;
 
     const saved = savedForGoal(goal.id);
-    const pct = goal.target > 0 ? Math.min((saved / goal.target) * 100, 100) : 0;
     document.getElementById("deposit-current-value").textContent = money(saved) + " / " + money(goal.target);
-    document.getElementById("deposit-current-bar").style.width = pct + "%";
+    document.getElementById("deposit-current-bar").style.width = goalPercent(goal) + "%";
 
     // Quick amount chips fill in the amount; the user confirms with the button
     const chips = document.getElementById("deposit-buttons");
     chips.innerHTML = "";
     const quick = [];
-    const rate = plannedAmount(goal, new Date());
+    const rate = plannedThisMonth(goal);
     if (goal.monthly > 0) quick.push({ amount: rate, label: t("deposit.monthlyChip") + " · " + money(rate), monthly: true });
     [50, 100, 200, 500, 1000].forEach(amount => quick.push({ amount, label: money(amount) }));
     quick.forEach(chip => {
@@ -551,7 +494,7 @@ function updateDepositPreview() {
     }
 
     const saved = savedForGoal(goal.id);
-    const newSaved = saved + amount;
+    const newSaved = roundCents(saved + amount);
     const pct = goal.target > 0 ? (newSaved / goal.target) * 100 : 0;
     preview.innerHTML =
         '<div class="deposit-preview-row"><span>' + t("deposit.newState") + '</span>' +
@@ -569,34 +512,25 @@ function closeDepositModal() {
 
 document.getElementById("deposit-amount").addEventListener("input", updateDepositPreview);
 
-function addDeposit(goalId, amount, date, comment, kind = "deposit") {
-    if (!goalById(goalId) || !(amount > 0)) return false;
-    deposits.push({ id: newId(), goalId, date: date || todayIso(), amount: Math.round(amount * 100) / 100, comment: comment || "", kind });
-    return true;
-}
-
 document.getElementById("deposit-form").addEventListener("submit", e => {
     e.preventDefault();
-    const amount = Number(document.getElementById("deposit-amount").value);
-    const date = document.getElementById("deposit-date").value || todayIso();
-    const comment = document.getElementById("deposit-comment").value.trim();
     const goalId = depositingGoalId;
-    if (amount > 0 && addDeposit(goalId, amount, date, comment)) {
-        expandedHistory[goalId] = true;
-        save();
-        closeDepositModal();
-        render();
-    }
+    const result = Ledger.addDeposit(book(), {
+        goalId,
+        amount: Number(document.getElementById("deposit-amount").value),
+        date: document.getElementById("deposit-date").value || todayIso(),
+        comment: document.getElementById("deposit-comment").value.trim()
+    });
+    if (!result.error) expandedHistory[goalId] = true;
+    if (commitOrAlert(result)) closeDepositModal();
 });
 
 /* One click: deposit the planned amount of this month (monthly rate or
    forecast override) of a goal for today */
 function depositMonthly(goalId) {
     const goal = goalById(goalId);
-    if (!goal || !(goal.monthly > 0) || !isGoalActive(goal)) return;
-    addDeposit(goalId, plannedAmount(goal, new Date()), todayIso(), "");
-    save();
-    render();
+    if (!goal || !(goal.monthly > 0)) return;
+    commitOrAlert(Ledger.addDeposit(book(), { goalId, amount: plannedThisMonth(goal) }));
 }
 
 /* ---------- 9. EDIT / DELETE MOVEMENTS ---------- */
@@ -618,29 +552,20 @@ function closeTransactionEditModal() {
 }
 
 function saveTransactionEdit() {
-    const deposit = deposits.find(d => d.id === editingDepositId);
-    if (!deposit) return;
-    const amount = Number(document.getElementById("trans-edit-amount").value) || 0;
-    if (amount <= 0) {
-        alert(t("history.amountInvalid"));
-        return;
-    }
-    deposit.amount = Math.round(amount * 100) / 100;
-    deposit.date = document.getElementById("trans-edit-date").value || deposit.date;
-    deposit.comment = document.getElementById("trans-edit-comment").value.trim();
-    deposit.kind = document.getElementById("trans-edit-initial").checked ? "initial" : "deposit";
-    save();
-    closeTransactionEditModal();
-    render();
+    const result = Ledger.editDeposit(book(), editingDepositId, {
+        amount: Number(document.getElementById("trans-edit-amount").value) || 0,
+        date: document.getElementById("trans-edit-date").value,
+        comment: document.getElementById("trans-edit-comment").value.trim(),
+        kind: document.getElementById("trans-edit-initial").checked ? "initial" : "deposit"
+    });
+    if (commitOrAlert(result)) closeTransactionEditModal();
 }
 
 function deleteTransaction(depositId) {
     const deposit = deposits.find(d => d.id === depositId);
     if (!deposit) return;
     if (confirm(tf("history.deleteConfirm", { date: formatShortDate(deposit.date), amount: money(deposit.amount, { exact: true }) }))) {
-        deposits = deposits.filter(d => d.id !== depositId);
-        save();
-        render();
+        commitOrAlert(Ledger.deleteDeposit(book(), depositId));
     }
 }
 
@@ -648,9 +573,7 @@ function deleteTransfer(transferId) {
     const transfer = transfers.find(tr => tr.id === transferId);
     if (!transfer) return;
     if (confirm(tf("transfer.deleteConfirm", { date: formatShortDate(transfer.date), amount: money(transfer.amount, { exact: true }) }))) {
-        transfers = transfers.filter(tr => tr.id !== transferId);
-        save();
-        render();
+        commitOrAlert(Ledger.deleteTransfer(book(), transferId));
     }
 }
 
@@ -763,27 +686,20 @@ function updateTransferPreview() {
 
 document.getElementById("transfer-form").addEventListener("submit", e => {
     e.preventDefault();
-    const fromGoalId = Number(document.getElementById("transfer-from").value);
-    const toGoalId = Number(document.getElementById("transfer-to").value);
-    const amount = Math.round((Number(document.getElementById("transfer-amount").value) || 0) * 100) / 100;
-    const error = document.getElementById("transfer-error");
-    let message = "";
-    if (fromGoalId === toGoalId) message = t("transfer.sameGoal");
-    else if (!(amount > 0)) message = t("history.amountInvalid");
-    else if (amount > savedForGoal(fromGoalId)) message = tf("transfer.tooMuch", { amount: money(savedForGoal(fromGoalId), { exact: true }) });
+    const message = commit(Ledger.addTransfer(book(), {
+        fromGoalId: Number(document.getElementById("transfer-from").value),
+        toGoalId: Number(document.getElementById("transfer-to").value),
+        amount: Number(document.getElementById("transfer-amount").value) || 0,
+        date: document.getElementById("transfer-date").value || todayIso(),
+        comment: document.getElementById("transfer-comment").value.trim()
+    }));
     if (message) {
+        const error = document.getElementById("transfer-error");
         error.textContent = message;
         error.classList.remove("hidden");
         return;
     }
-    transfers.push({
-        id: newId(), fromGoalId, toGoalId, amount,
-        date: document.getElementById("transfer-date").value || todayIso(),
-        comment: document.getElementById("transfer-comment").value.trim()
-    });
-    save();
     closeTransferModal();
-    render();
 });
 
 /* ---------- 12. FORECAST DIALOG ---------- */
@@ -800,41 +716,29 @@ function openPrognoseModal(goalId) {
     document.getElementById("prognose-modal").classList.remove("hidden");
 }
 
-/* Month by month plan until the target is reached (max. 5 years) */
+/* Month by month plan with the draft overrides, until the target is reached */
 function updatePrognose() {
     const goal = goalById(prognoseGoalId);
     if (!goal) return;
-    const saved = savedForGoal(goal.id);
-    const table = document.getElementById("prognose-table");
-    const start = planStart(goal);
-    const draft = { ...goal, prognoseOverrides: prognoseMonthlyOverrides };
-
-    let planned = saved;
-    let rows = "";
-    for (let month = 1; month <= 60 && planned < goal.target; month++) {
-        const date = addMonths(start, month - 1);
-        const amount = plannedAmount(draft, date);
-        if (!(amount > 0)) break;
-        planned += amount;
-        const reached = planned >= goal.target;
-        const custom = prognoseMonthlyOverrides[monthKey(date)] !== undefined;
-        rows += '<tr class="' + (reached ? 'reached' : '') + '">' +
-            '<td>' + addMonths(start, month - 1).toLocaleDateString(getLocale(), { month: "long", year: "numeric" }) + '</td>' +
-            '<td>' + money(Math.min(planned, goal.target)) + '</td>' +
-            '<td class="muted">' + Math.round((Math.min(planned, goal.target) / goal.target) * 100) + '%</td>' +
-            '<td><button type="button" class="link-btn' + (custom ? ' custom' : '') + '" onclick="openPrognoseEditModal(' + month + ')">' + money(amount) + (custom ? ' ✎' : '') + '</button></td>' +
-            '</tr>';
-    }
-    table.innerHTML = rows || '<tr><td colspan="4" class="muted">' + t("goal.noMonthly") + '</td></tr>';
+    const plan = goalPlan(goal, prognoseMonthlyOverrides);
+    const rows = plan.months.map(m =>
+        '<tr class="' + (m.date === plan.forecast ? 'reached' : '') + '">' +
+            '<td>' + m.date.toLocaleDateString(getLocale(), { month: "long", year: "numeric" }) + '</td>' +
+            '<td>' + money(m.balance) + '</td>' +
+            '<td class="muted">' + Math.round((m.balance / goal.target) * 100) + '%</td>' +
+            '<td><button type="button" class="link-btn' + (m.custom ? ' custom' : '') + '" onclick="openPrognoseEditModal(\'' + m.key + '\')">' + money(m.amount) + (m.custom ? ' ✎' : '') + '</button></td>' +
+        '</tr>').join("");
+    document.getElementById("prognose-table").innerHTML = rows || '<tr><td colspan="4" class="muted">' + t("goal.noMonthly") + '</td></tr>';
 }
 
-function openPrognoseEditModal(month) {
+/* Edit the planned amount of one calendar month ("YYYY-MM") */
+function openPrognoseEditModal(key) {
     const goal = goalById(prognoseGoalId);
     if (!goal) return;
-    const date = addMonths(planStart(goal), month - 1);
-    prognoseEditMonth = monthKey(date);
+    const date = parseIso(key + "-01");
+    prognoseEditMonth = key;
     document.getElementById("prognose-edit-month").textContent = date.toLocaleDateString(getLocale(), { month: "long", year: "numeric" });
-    document.getElementById("prognose-edit-amount").value = prognoseMonthlyOverrides[prognoseEditMonth] || goal.monthly;
+    document.getElementById("prognose-edit-amount").value = Plan.plannedAmount(goal, date, prognoseMonthlyOverrides);
     document.getElementById("prognose-edit-modal").classList.remove("hidden");
     setTimeout(() => document.getElementById("prognose-edit-amount").select(), 0);
 }
@@ -858,13 +762,7 @@ function closePrognoseModal() {
 }
 
 function savePrognose() {
-    const goal = goalById(prognoseGoalId);
-    if (!goal) return;
-    if (Object.keys(prognoseMonthlyOverrides).length) goal.prognoseOverrides = { ...prognoseMonthlyOverrides };
-    else delete goal.prognoseOverrides;
-    save();
-    closePrognoseModal();
-    render();
+    if (commitOrAlert(Ledger.setOverrides(book(), prognoseGoalId, prognoseMonthlyOverrides))) closePrognoseModal();
 }
 
 function resetPrognose() {
@@ -882,12 +780,9 @@ function deleteGoal(goalId) {
     const goal = goalById(goalId);
     if (!goal) return;
     if (!confirm(tf("goal.deleteConfirm", { name: goal.name }))) return;
-    goals = goals.filter(g => g.id !== goalId);
-    deposits = deposits.filter(d => d.goalId !== goalId);
-    transfers = transfers.filter(tr => tr.fromGoalId !== goalId && tr.toGoalId !== goalId);
-    if (selectedGoalId === goalId) selectedGoalId = null;
-    save();
-    render();
+    const result = Ledger.deleteGoal(book(), goalId);
+    if (!result.error && selectedGoalId === goalId) selectedGoalId = null;
+    commitOrAlert(result);
 }
 
 /* ---------- 14. REMINDERS ---------- */
@@ -895,9 +790,8 @@ function deleteGoal(goalId) {
 /* Active goals with a monthly rate that have no real deposit this month */
 function dueGoals() {
     const from = monthStart(new Date());
-    const to = addMonths(from, 1);
-    return goals.filter(g => g.monthly > 0 && isGoalActive(g) && !isReached(g) &&
-        !deposits.some(d => d.goalId === g.id && d.kind !== "initial" && parseIso(d.date) >= from && parseIso(d.date) < to));
+    const paid = new Set(realDepositsBetween(from, addMonths(from, 1)).map(d => d.goalId));
+    return goals.filter(g => g.monthly > 0 && isGoalActive(g) && !isReached(g) && !paid.has(g.id));
 }
 
 function reminderActive() {
@@ -919,15 +813,19 @@ function renderReminderBanner() {
         '<button type="button" class="tool-btn" title="' + t("reminder.dismiss") + '" onclick="dismissReminder()">' + icon("close", 14) + '</button></div>' +
         '<div class="reminder-items">' + due.map(g =>
             '<button type="button" class="chip" style="--gc:' + goalColor(g) + '" onclick="depositMonthly(' + g.id + ')">' +
-            icon("plus", 12) + ' ' + escapeHtml(g.name) + ' · ' + money(plannedAmount(g, new Date())) + '</button>').join("") +
-        (due.length > 1 ? '<button type="button" class="chip active" onclick="depositAllDue()">' + tf("reminder.all", { amount: money(due.reduce((s, g) => s + plannedAmount(g, new Date()), 0)) }) + '</button>' : '') +
+            icon("plus", 12) + ' ' + escapeHtml(g.name) + ' · ' + money(plannedThisMonth(g)) + '</button>').join("") +
+        (due.length > 1 ? '<button type="button" class="chip active" onclick="depositAllDue()">' + tf("reminder.all", { amount: money(due.reduce((s, g) => s + plannedThisMonth(g), 0)) }) + '</button>' : '') +
         '</div></div>';
 }
 
 function depositAllDue() {
-    dueGoals().forEach(g => addDeposit(g.id, plannedAmount(g, new Date()), todayIso(), ""));
-    save();
-    render();
+    // One book with all deposits, so a broken rule leaves everything unsaved
+    let next = { book: book() };
+    for (const g of dueGoals()) {
+        next = Ledger.addDeposit(next.book, { goalId: g.id, amount: plannedThisMonth(g) });
+        if (next.error) break;
+    }
+    commitOrAlert(next);
 }
 
 function dismissReminder() {

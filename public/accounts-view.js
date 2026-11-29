@@ -18,7 +18,7 @@ let accountModalCallback = null;      // called with the new account id (used by
 
 /* Sum of the monthly rates of the active, started goals of an account */
 function accountMonthlyInflow(accountId) {
-    return goalsOfAccount(accountId).filter(g => isGoalActive(g) && !isReached(g)).reduce((s, g) => s + (g.monthly || 0), 0);
+    return totalMonthlyRate(goalsOfAccount(accountId));
 }
 
 function accountMovements(accountId) {
@@ -400,49 +400,37 @@ function renderAccountDeleteArea(account) {
     area.classList.remove("hidden");
 }
 
-/* Delete an account; its goals move to moveTo (an account id, or "" / null
-   for no account) and keep their balance and movements */
+/* Delete an account; its goals move to moveTo (an account id from the
+   select, or "" for no account) and keep their balance and movements */
 function deleteAccount(accountId, moveTo = null) {
     const account = accountById(accountId);
     if (!account) return;
     if (!confirm(tf("accounts.deleteConfirm", { name: account.name }))) return;
-    const target = accountById(Number(moveTo)) && Number(moveTo) !== accountId ? Number(moveTo) : null;
-    goals.forEach(g => { if (g.accountId === accountId) g.accountId = target; });
-    accounts = accounts.filter(a => a.id !== accountId);
+    const result = Ledger.deleteAccount(book(), accountId, moveTo === "" || moveTo === null ? null : Number(moveTo));
+    if (result.error) return alert(ledgerErrorText(result));
     if (selectedAccountId === accountId) selectedAccountId = null;
-    save();
     closeAccountModal();
-    render();
+    commit(result);
 }
 
 document.getElementById("account-form").addEventListener("submit", e => {
     e.preventDefault();
-    const name = document.getElementById("account-name").value.trim();
-    const error = document.getElementById("account-error");
-    const duplicate = accounts.some(a => a.id !== editingAccountId && a.name.toLowerCase() === name.toLowerCase());
-    if (!name || duplicate) {
-        error.textContent = duplicate ? t("accounts.duplicate") : t("accounts.nameRequired");
-        error.classList.remove("hidden");
-        return;
-    }
     const values = {
-        name,
+        name: document.getElementById("account-name").value,
         bank: document.getElementById("account-bank").value.trim(),
         ibanLast4: document.getElementById("account-iban").value.trim().slice(-4),
         color: accountModalColor
     };
-    let id = editingAccountId;
-    const existing = accountById(id);
-    if (existing) {
-        Object.assign(existing, values);
-    } else {
-        id = newId();
-        accounts.push({ id, ...values });
-        selectedAccountId = id;
+    const result = Ledger.saveAccount(book(), values, { accountId: accountById(editingAccountId) ? editingAccountId : null });
+    if (result.error) {
+        const error = document.getElementById("account-error");
+        error.textContent = result.error === "nameRequired" ? t("accounts.nameRequired") : ledgerErrorText(result);
+        error.classList.remove("hidden");
+        return;
     }
+    if (editingAccountId === null) selectedAccountId = result.accountId;
     const callback = accountModalCallback;
-    save();
     closeAccountModal();
-    if (callback) callback(id);
-    render();
+    commit(result);
+    if (callback) callback(result.accountId);
 });

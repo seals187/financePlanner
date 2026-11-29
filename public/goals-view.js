@@ -24,30 +24,6 @@ function normalizeViewMode(mode) {
     return ["timeline", "cards", "list"].includes(mode) ? mode : "timeline";
 }
 
-/* Expected month in which the goal is reached (honours start date and
-   forecast overrides). Returns null if reached or no monthly rate. */
-function forecastDate(goal) {
-    const saved = savedForGoal(goal.id);
-    if (saved >= goal.target || !(goal.monthly > 0)) return null;
-
-    const start = planStart(goal);
-    let planned = saved;
-    let months = 0;
-    while (planned < goal.target && months < 240) {
-        planned += plannedAmount(goal, addMonths(start, months));
-        months++;
-    }
-    return addMonths(start, months);
-}
-
-/* Monthly rate needed to reach the target by the target month, counted the
-   same way as forecastDate() so both numbers agree (incl. forecast overrides).
-   Returns { amount } or { overdue: true } or null (no target date / reached). */
-function neededMonthly(goal, saved = savedForGoal(goal.id)) {
-    if (!goal.targetDate || saved >= goal.target) return null;
-    return neededRate(goal.target - saved, planStart(goal), parseIso(goal.targetDate), goal.prognoseOverrides || {});
-}
-
 function targetDateOf(goal) {
     return goal.targetDate ? parseIso(goal.targetDate) : null;
 }
@@ -275,23 +251,20 @@ function renderGoalChips() {
 
 /* Total box in the sidebar and progress ring in the mobile header */
 function renderTotals() {
-    const totalSaved = goals.reduce((sum, g) => sum + savedForGoal(g.id), 0);
-    const totalTarget = goals.reduce((sum, g) => sum + (g.target || 0), 0);
-    const pct = totalTarget > 0 ? Math.min((totalSaved / totalTarget) * 100, 100) : 0;
-    const totalRest = goals.reduce((sum, g) => sum + goalRest(g), 0);
+    const progress = overallProgress();
 
-    const side =document.getElementById("side-total");
+    const side = document.getElementById("side-total");
     if (side) {
         side.innerHTML =
             '<div class="side-total-label">' + t("detail.total") + '</div>' +
-            '<div class="side-total-value">' + money(totalSaved) + '</div>' +
-            '<div class="bar"><span style="width:' + pct + '%"></span></div>' +
-            '<div class="side-total-sub">' + tf("detail.totalOf", { pct: Math.round(pct), amount: plainNumber(totalTarget) }) +
-                (totalRest > 0 ? ' · ' + restHtml(totalRest) : '') + '</div>';
+            '<div class="side-total-value">' + money(progress.saved) + '</div>' +
+            '<div class="bar"><span style="width:' + progress.percent + '%"></span></div>' +
+            '<div class="side-total-sub">' + tf("detail.totalOf", { pct: Math.round(progress.percent), amount: plainNumber(progress.target) }) +
+                (progress.rest > 0 ? ' · ' + restHtml(progress.rest) : '') + '</div>';
     }
 
     const headRing = document.getElementById("head-ring");
-    if (headRing) headRing.innerHTML = progressRing(pct, 46, 5);
+    if (headRing) headRing.innerHTML = progressRing(progress.percent, 46, 5);
 }
 
 /* Circular progress indicator */
@@ -454,10 +427,11 @@ function renderDetailPanel(goal) {
 /* Stats, tip, notes, history and actions; shared by panel and mobile card */
 function renderGoalBody(goal, mobile) {
     const saved = savedForGoal(goal.id);
-    const reached = saved >= goal.target;
-    const forecast = forecastDate(goal);
+    const plan = goalPlan(goal);
+    const reached = plan.reached;
+    const forecast = plan.forecast;
     const target = targetDateOf(goal);
-    const needed = neededMonthly(goal, saved);
+    const needed = plan.needed;
     const active = isGoalActive(goal);
 
     let forecastText = "–";
@@ -474,7 +448,7 @@ function renderGoalBody(goal, mobile) {
         tip = '<div class="tip ok">' + tf("tip.reached", { date: formatShortDate(reachedDate(goal)) }) + '</div>';
     } else if (needed && needed.overdue) {
         tip = '<div class="tip warn">' + t("tip.pastDeadline") + '</div>';
-    } else if (needed && goal.monthly < needed.amount) {
+    } else if (needed && plan.onTime !== true) {
         tip = '<div class="tip warn">' + tf("tip.catchUp", { amount: money(needed.amount) }) + '</div>';
     } else if (needed) {
         tip = '<div class="tip ok">' + t("tip.onTrack") + '</div>';

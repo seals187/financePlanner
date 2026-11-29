@@ -43,35 +43,24 @@ function goalDraft() {
     const v = goalFormState.values;
     const target = Number(v.target) || 0;
     const initial = goalFormState.goalId ? savedForGoal(goalFormState.goalId) : Number(v.initial) || 0;
-    const start = v.startDate ? parseIso(v.startDate) : null;
-    const startMonth = monthStart(start && start > new Date() ? start : new Date());
     const targetDate = v.targetDate ? parseIso(v.targetDate) : null;
-
-    // Forecast overrides of the goal being edited (e.g. a 13th salary) count too
-    const existing = goalById(goalFormState.goalId);
-    const overrides = (existing && existing.prognoseOverrides) || {};
-
-    let needed = null;
-    if (targetDate && target > initial) {
-        const rate = neededRate(target - initial, startMonth, targetDate, overrides);
-        needed = rate.overdue ? -1 : rate.amount; // -1 = date too early
-    }
     const typedMonthly = Number(v.monthly) || 0;
+
+    // The draft goal, with the forecast overrides of the goal being edited (e.g. a 13th salary)
+    const existing = goalById(goalFormState.goalId);
+    const draft = {
+        target, monthly: typedMonthly, startDate: v.startDate || null, targetDate: v.targetDate || null,
+        prognoseOverrides: (existing && existing.prognoseOverrides) || {}
+    };
+
+    // Without a typed rate the needed rate becomes the rate
+    const rate = Plan.planGoal(draft, initial).needed;
+    const needed = rate ? (rate.overdue ? -1 : rate.amount) : null; // -1 = date too early
     const monthly = typedMonthly > 0 ? typedMonthly : (needed > 0 ? needed : 0);
+    const plan = Plan.planGoal({ ...draft, monthly }, initial);
+    const forecast = plan.reached ? monthStart(new Date()) : plan.forecast;
 
-    let forecast = null;
-    if (target > initial && monthly > 0) {
-        const draft = { monthly, prognoseOverrides: overrides };
-        let planned = initial;
-        let months = 0;
-        while (planned < target && months < 240) {
-            planned += plannedAmount(draft, addMonths(startMonth, months));
-            months++;
-        }
-        forecast = addMonths(startMonth, months);
-    } else if (target > 0 && initial >= target) forecast = new Date();
-
-    return { target, initial, monthly, typedMonthly, needed, targetDate, startMonth, forecast };
+    return { target, initial, monthly, typedMonthly, needed, targetDate, startMonth: plan.start, forecast, onTime: plan.onTime };
 }
 
 /* ---------- rendering ---------- */
@@ -318,7 +307,7 @@ function renderGoalFormResult(d) {
         if (d.targetDate && d.needed === -1) {
             warn(t("form.checkDateTooEarly"));
         } else if (d.targetDate && d.typedMonthly > 0) {
-            if (d.typedMonthly >= d.needed) ok(tf("form.checkOnTime", { rate: money(d.typedMonthly), needed: plainNumber(d.needed) }));
+            if (d.onTime) ok(tf("form.checkOnTime", { rate: money(d.typedMonthly), needed: plainNumber(d.needed) }));
             else warn(tf("form.checkTooLow", { rate: money(d.typedMonthly), needed: money(d.needed) }));
         } else if (d.targetDate) {
             ok(tf("form.checkRateSet", { rate: money(d.needed) }));
@@ -332,7 +321,7 @@ function renderGoalFormResult(d) {
         if (d.startMonth > monthStart(new Date())) info(tf("detail.startsAt", { date: formatMonthYear(d.startMonth) }));
     }
 
-    const onTime = d.forecast && d.targetDate && d.forecast <= addMonths(monthStart(d.targetDate), 1);
+    const onTime = d.onTime;
     return '<div class="gf-result-head"><span>' + t("form.expected") + '</span><strong>' + (d.forecast ? d.forecast.toLocaleDateString(getLocale(), { month: "long", year: "numeric" }) : "–") + '</strong></div>' +
         '<div class="gf-result-mobile"><div><span>' + t("form.expectedShort") + '</span><strong>' + (d.forecast ? d.forecast.toLocaleDateString(getLocale(), { month: "long", year: "numeric" }) : "–") + '</strong></div>' +
             (d.targetDate && d.needed > 0 ? '<div class="right">' + (onTime ? '<em class="ok-text">' + icon("check", 13) + ' ' + t("form.onTime") + '</em>' : '<em class="warn-text">' + t("form.late") + '</em>') +
@@ -363,32 +352,29 @@ function submitGoalForm() {
     const v = goalFormState.values;
     const d = goalDraft();
     const fields = {
-        name: v.name.trim(),
+        name: v.name,
         icon: v.icon,
         color: v.color || null,
-        target: Number(v.target),
+        target: v.target,
         monthly: d.monthly,
         targetDate: v.targetDate || null,
         startDate: v.startDate || null,
-        accountId: accountById(v.accountId) ? v.accountId : null,
-        countsInTotal: Boolean(v.countsInTotal),
+        accountId: v.accountId,
+        countsInTotal: v.countsInTotal,
         category: v.category,
         tags: v.tags,
         notes: v.notes.trim()
     };
-
-    let goalId = goalFormState.goalId;
-    const existing = goalById(goalId);
-    if (existing) {
-        Object.assign(existing, fields);
-    } else {
-        goalId = newId();
-        goals.push({ id: goalId, ...fields, createdAt: new Date().toISOString() });
-        if (Number(v.initial) > 0) addDeposit(goalId, Number(v.initial), todayIso(), "", "initial");
+    const result = Ledger.saveGoal(book(), fields, { goalId: goalFormState.goalId, initial: goalFormState.goalId ? 0 : Number(v.initial) || 0 });
+    if (result.error) {
+        alert(ledgerErrorText(result));
+        return;
     }
-    save();
+    // Leave the form first, so commit() renders the goals view
     goalFormState = null;
-    selectedGoalId = goalId;
+    selectedGoalId = result.goalId;
     goalFilter = "all";
+    currentTab = "my-goals";
+    commit(result);
     switchTab("my-goals");
 }

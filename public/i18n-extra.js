@@ -5,7 +5,8 @@
    keys defined here win.
    ========================================================= */
 Object.assign(translations.de, {
-    "msg.saveFailed": "Speichern fehlgeschlagen. Bitte Verbindung prüfen.",
+    "msg.saveFailed": "Speichern fehlgeschlagen. Bitte Verbindung prüfen – der zuletzt gespeicherte Stand wird neu geladen.",
+    "ledger.wouldGoNegative": "Nicht möglich: Der Stand von «{name}» würde auf {amount} fallen. Von diesem Ziel wurde schon Geld umgebucht.",
     "prognose.save": "Speichern",
     "prognose.reset": "Zurücksetzen",
     "prognose.close": "Abbrechen",
@@ -256,7 +257,8 @@ Object.assign(translations.de, {
 });
 
 Object.assign(translations.en, {
-    "msg.saveFailed": "Saving failed. Please check the connection.",
+    "msg.saveFailed": "Saving failed. Please check the connection – the last saved state is loaded again.",
+    "ledger.wouldGoNegative": "Not possible: the balance of «{name}» would drop to {amount}. Money has already been transferred away from this goal.",
     "prognose.save": "Save",
     "prognose.reset": "Reset",
     "prognose.close": "Cancel",
@@ -507,7 +509,8 @@ Object.assign(translations.en, {
 });
 
 Object.assign(translations.fr, {
-    "msg.saveFailed": "L'enregistrement a échoué. Vérifie la connexion.",
+    "msg.saveFailed": "L'enregistrement a échoué. Vérifie la connexion – le dernier état enregistré est rechargé.",
+    "ledger.wouldGoNegative": "Impossible : le solde de «{name}» tomberait à {amount}. De l'argent a déjà été transféré depuis cet objectif.",
     "prognose.save": "Enregistrer",
     "prognose.reset": "Réinitialiser",
     "prognose.close": "Annuler",

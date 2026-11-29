@@ -29,8 +29,12 @@ Oberbegriff für Einzahlungen und Umbuchungen, wie sie in der Kontoübersicht er
 _Avoid_: Buchung, Transaktion
 
 **Stand**:
-Die Summe aller Einzahlungen eines Ziels plus eingehende minus ausgehende Umbuchungen.
+Die Summe aller Einzahlungen eines Ziels plus eingehende minus ausgehende Umbuchungen. Er fällt nie unter 0: Eine Einzahlung, deren Geld schon weggebucht wurde, kann nicht mehr so weit gekürzt oder gelöscht werden.
 _Avoid_: Saldo, amount
+
+**Haushaltsbuch**:
+Alles, was der Haushalt festhält: Konten, Ziele, Einzahlungen und Umbuchungen. Jede Änderung daran hält die Regeln dieses Glossars ein oder wird abgelehnt.
+_Avoid_: Datenbank, State
 
 **Konto**:
 Ein reales Bankkonto (Name, Bank, letzte IBAN-Ziffern), auf dem das Geld eines oder mehrerer Ziele liegt. Sein Betrag ist die Summe der Stände seiner Ziele. Wird es gelöscht, bleiben seine Ziele samt Stand als kontolose Ziele bestehen.
@@ -50,12 +54,16 @@ _Avoid_: Kontobudget
 Die Summe der Stände und Zielbeträge aller Ziele, die zum Gesamtfortschritt zählen. Ein Ziel kann davon ausgenommen werden, etwa eine Abzahlung, deren Geld den Haushalt verlassen hat. Ausgenommene Ziele fehlen in allen Geldsummen und -verläufen, zählen aber weiter als Ziele (erreicht, Kategorie, Meilensteine).
 _Avoid_: Gesamtstand, Vermögen, Total
 
+**Geplanter Betrag**:
+Was für ein Ziel in einem bestimmten Kalendermonat eingeplant ist: die Monatsrate oder ein abweichender Betrag für genau diesen Monat (z.B. ein 13. Monatslohn im Dezember).
+_Avoid_: Override, Prognose-Anpassung
+
 **Prognose**:
-Der Monat, in dem ein Ziel bei gleichbleibender Rate voraussichtlich erreicht wird.
+Der Monat, in dem die geplanten Beträge den Zielbetrag voraussichtlich erreichen, also der Monat der letzten nötigen Einzahlung.
 _Avoid_: Erreichdatum, Forecast
 
 **Nötige Rate**:
-Die monatliche Einzahlung, die bis zum Zieldatum reicht. Liegt die Rate darunter, verfehlt die Prognose das Zieldatum.
+Die monatliche Einzahlung, mit der die Prognose spätestens im Monat des Zieldatums liegt; der Zielmonat selbst zählt mit. Monate mit abweichendem geplantem Betrag sind davon abgezogen. Liegt die Rate darunter, verfehlt die Prognose das Zieldatum.
 _Avoid_: Soll-Rate
 
 **Aktives Ziel**:

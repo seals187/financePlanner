@@ -74,11 +74,14 @@ docker volume rm financeplanner_financeplanner_data
 | `server.js`               | Express app: auth, static files, data and backup API |
 | `server/config.js`        | Reads and validates the `.env` configuration         |
 | `server/auth.js`          | Users, password hashing, sessions, login limits      |
-| `server/store.js`         | Reads / writes the household data                    |
-| `server/migrate.js`       | Converts data version 1 to version 2                 |
+| `server/store.js`         | Reads / writes the household data (always normalized)|
+| `server/migrate.js`       | Data model v2: migration, normalization, validation  |
 | `server/backups.js`       | Daily and manual backups                             |
 | `public/index.html`       | App shell, navigation and dialogs                    |
-| `public/core.js`          | Data, formatting, dialogs, settings, startup         |
+| `public/dates.js`         | Calendar helpers (browser and server)                |
+| `public/plan.js`          | Plan of a goal: Prognose, Nötige Rate, projection    |
+| `public/ledger.js`        | Haushaltsbuch: Stand, Gesamtfortschritt, rules       |
+| `public/core.js`          | Formatting, dialogs, saving, settings, startup       |
 | `public/goals-view.js`    | My goals: timeline, cards, list, detail panel        |
 | `public/goal-form.js`     | New / edit goal with live preview                    |
 | `public/accounts-view.js` | Accounts, movements, account dialog                  |
@@ -88,6 +91,7 @@ docker volume rm financeplanner_financeplanner_data
 | `public/login.*`          | Login page                                           |
 | `public/i18n*.js`         | Translations (de / en / fr)                          |
 | `public/icons.js`         | Inline SVG line icons                                |
+| `test/`                   | Tests for plan, ledger and data model (`npm test`)   |
 | `GLOSSARY.md`             | Domain language (goal, deposit, transfer, account …) |
 
 ## Configuration

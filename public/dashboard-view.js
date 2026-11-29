@@ -31,39 +31,22 @@ function sumDeposits(list) {
     return list.reduce((s, d) => s + d.amount, 0);
 }
 
-/* Total balance of the goals counted in the overall progress at the end of
-   the given day; transfers to excluded goals (e.g. a payoff) lower it */
-function totalBalanceAt(date) {
-    return balanceOfGoalsAt(countedGoals(), date);
-}
-
-/* Projected total per month until every goal with a rate is reached */
+/* Projected Gesamtfortschritt at the start of each month, until the month
+   after the last Prognose. "All reached" looks at every goal, the money
+   only at the goals counted in the Gesamtfortschritt. */
 function projectTotals() {
     const now = monthStart(new Date());
     const active = goals.filter(g => !isReached(g));
     const forecasts = active.map(forecastDate);
     const allPlanned = active.length > 0 && forecasts.every(Boolean);
     const last = forecasts.filter(Boolean).sort((a, b) => b - a)[0] || now;
-    const months = Math.min(Math.max(monthsBetween(now, last), 1), 120);
+    const months = Math.min(Math.max(monthsBetween(now, last) + 1, 1), 120);
 
+    const plans = overallProgress().goals.map(g => goalPlan(g));
     const points = [];
     for (let k = 0; k <= months; k++) {
         const date = addMonths(now, k);
-        let total = 0;
-        countedGoals().forEach(g => {
-            const saved = savedForGoal(g.id);
-            if (saved >= g.target || !(g.monthly > 0)) {
-                total += saved;
-                return;
-            }
-            // Planned deposits from the plan start up to (not incl.) this month,
-            // with forecast overrides such as a 13th salary
-            const start = planStart(g);
-            let paid = 0;
-            for (let m = 0; m < monthsBetween(start, date); m++) paid += plannedAmount(g, addMonths(start, m));
-            total += Math.min(g.target, saved + paid);
-        });
-        points.push({ date, total });
+        points.push({ date, total: plans.reduce((sum, plan) => sum + Plan.balanceBefore(plan, date), 0) });
     }
     return { points, allReachedAt: allPlanned ? last : null };
 }
@@ -77,16 +60,14 @@ function renderDashboard() {
     const to = addMonths(months[months.length - 1], 1);
     const prevFrom = addMonths(from, -months.length);
 
-    // Money figures only use goals counted in the overall progress
-    const counted = countedGoals();
-    const totalSaved = counted.reduce((s, g) => s + savedForGoal(g.id), 0);
-    const totalTarget = counted.reduce((s, g) => s + (g.target || 0), 0);
-    const pct = totalTarget > 0 ? Math.min((totalSaved / totalTarget) * 100, 100) : 0;
+    // Money figures only use goals counted in the Gesamtfortschritt
+    const progress = overallProgress();
+    const counted = progress.goals;
     const savedInRange = sumDeposits(realDepositsBetween(from, to, counted));
     const savedPrev = sumDeposits(realDepositsBetween(prevFrom, from, counted));
     const change = savedPrev > 0 ? Math.round(((savedInRange - savedPrev) / savedPrev) * 100) : null;
     const average = savedInRange / months.length;
-    const plan = totalMonthlyRate(counted.filter(isGoalActive));
+    const plan = totalMonthlyRate(counted);
     const reached = goals.filter(isReached);
     const projection = projectTotals();
     const allReachedText = projection.allReachedAt ? formatMonthYear(projection.allReachedAt) : null;
@@ -110,9 +91,9 @@ function renderDashboard() {
         '</div>' +
 
         '<div class="dash-kpis">' +
-            '<div class="kpi kpi-hero" style="--gc:var(--accent)">' + progressRing(pct, 76, 8) +
-                '<div><span>' + t("dash.overall") + '</span><strong>' + money(totalSaved) + '</strong>' +
-                '<em>' + tf("dash.ofRest", { target: plainNumber(totalTarget), rest: plainNumber(Math.max(totalTarget - totalSaved, 0)) }) +
+            '<div class="kpi kpi-hero" style="--gc:var(--accent)">' + progressRing(progress.percent, 76, 8) +
+                '<div><span>' + t("dash.overall") + '</span><strong>' + money(progress.saved) + '</strong>' +
+                '<em>' + tf("dash.ofRest", { target: plainNumber(progress.target), rest: plainNumber(progress.rest) }) +
                 (allReachedText ? '<span class="sm-only"> · ' + tf("dash.allAt", { date: allReachedText }) + '</span>' : '') + '</em></div></div>' +
             '<div class="kpi"><span>' + tf("dash.savedIn", { range: rangeLabel }) + '</span><strong>' + money(savedInRange) + '</strong>' + changeText + '</div>' +
             '<div class="kpi"><span>' + t("dash.perMonth") + '</span><strong>' + money(average) + '</strong><em class="' + (average >= plan ? 'ok-text' : 'warn-text') + '">' + tf("dash.plan", { amount: plainNumber(plan) }) + '</em></div>' +
@@ -131,7 +112,7 @@ function renderDashboard() {
 
 /* Bar chart: real deposits per month; the current month is highlighted */
 function renderDepositBars(months) {
-    const counted = countedGoals();
+    const counted = overallProgress().goals;
     const values = months.map(m => sumDeposits(realDepositsBetween(m, addMonths(m, 1), counted)));
     const max = Math.max(...values, 1);
     const current = values[values.length - 1];
@@ -182,23 +163,25 @@ function renderForecastChart(projection, rangeFrom) {
     const now = new Date();
     const historyStart = monthStart(addMonths(rangeFrom, 0) < addMonths(monthStart(now), -12) ? rangeFrom : addMonths(monthStart(now), -12));
     const history = [];
-    for (let d = historyStart; d <= now; d = addMonths(d, 1)) history.push({ date: d, total: totalBalanceAt(d) });
-    history.push({ date: now, total: totalBalanceAt(now) });
+    for (let d = historyStart; d <= now; d = addMonths(d, 1)) history.push({ date: d, total: overallProgress(d).saved });
+    const current = overallProgress();
+    history.push({ date: now, total: current.saved });
 
     const end = projection.points.length ? projection.points[projection.points.length - 1].date : addMonths(monthStart(now), 12);
-    const totalTarget = countedGoals().reduce((s, g) => s + (g.target || 0), 0);
+    const totalTarget = current.target;
     const maxY = Math.max(totalTarget, ...history.map(p => p.total), ...projection.points.map(p => p.total), 1);
     const x = date => ((date - historyStart) / (end - historyStart)) * 1000;
     const y = value => 280 - (value / maxY) * 250;
 
     const histPath = history.map((p, i) => (i ? 'L' : 'M') + x(p.date).toFixed(1) + ' ' + y(p.total).toFixed(1)).join(' ');
     const area = histPath + ' L' + x(now).toFixed(1) + ' 280 L' + x(historyStart).toFixed(1) + ' 280 Z';
-    const projPoints = [{ date: now, total: totalBalanceAt(now) }].concat(projection.points.filter(p => p.date > now));
+    const projPoints = [{ date: now, total: current.saved }].concat(projection.points.filter(p => p.date > now));
     const projPath = projPoints.map((p, i) => (i ? 'L' : 'M') + x(p.date).toFixed(1) + ' ' + y(p.total).toFixed(1)).join(' ');
 
     // Markers where a goal is expected to be reached
     const markers = goals.filter(g => !isReached(g)).map(g => ({ goal: g, date: forecastDate(g) })).filter(m => m.date && m.date <= end).map(m => {
-        const point = projection.points.find(p => p.date >= m.date) || projection.points[projection.points.length - 1];
+        // The point after the Prognose month includes its deposit
+        const point = projection.points.find(p => p.date > m.date) || projection.points[projection.points.length - 1];
         return '<span class="fc-marker" style="left:' + (x(m.date) / 10) + '%;top:' + (y(point.total) / 3) + '%;--gc:' + goalColor(m.goal) + '" title="' +
             escapeHtml(m.goal.name) + ' · ' + formatMonthYear(m.date) + '"></span>';
     }).join("");

@@ -1,5 +1,8 @@
 /* =========================================================
-   DATA MIGRATION
+   DATA MODEL (version 2): migration, normalization, validation
+   Every read and every write of the household data passes
+   through migrate(), so the browser only ever sees clean v2 data.
+
    Version 1 (until 1.x): one account entry per goal, deposits
    stored on that entry, emoji icons, old categories.
    Version 2: accounts are real bank accounts shared by goals,
@@ -15,6 +18,10 @@
      transfers: [{ id, fromGoalId, toGoalId, date, amount, comment }]
    }
    ========================================================= */
+
+// Shared with the browser
+const { todayIso, roundCents: round2, monthKey, addMonths } = require('../public/dates.js');
+const { planStart } = require('../public/plan.js');
 
 // Colour keys of the app palette (see PALETTE in public/core.js)
 const ACCOUNT_COLORS = ['blue', 'yellow', 'magenta', 'aqua', 'orange', 'violet'];
@@ -37,14 +44,6 @@ function newId() {
     return Date.now() * 1000 + idCounter;
 }
 
-function todayIso() {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function round2(n) {
-    return Math.round((Number(n) || 0) * 100) / 100;
-}
 
 function migrateV1(data) {
     const goalsIn = Array.isArray(data.goals) ? data.goals : [];
@@ -114,17 +113,38 @@ function migrateV1(data) {
     return { version: 2, accounts, goals, deposits, transfers: [] };
 }
 
+/* Older versions keyed forecast overrides by month number counted from the
+   current month ("1" = this month), so they shifted every month. Pin them
+   to calendar months ("YYYY-MM"), counted from today as the best guess. */
+function normalizeOverrides(goal, now) {
+    const overrides = goal.prognoseOverrides;
+    if (!overrides || typeof overrides !== 'object') return undefined;
+    const start = planStart(goal, now);
+    const result = {};
+    Object.entries(overrides).forEach(([key, amount]) => {
+        if (!(Number(amount) > 0)) return;
+        if (/^\d+$/.test(key)) result[monthKey(addMonths(start, Number(key) - 1))] = Number(amount);
+        else if (/^\d{4}-\d{2}$/.test(key)) result[key] = Number(amount);
+    });
+    return Object.keys(result).length ? result : undefined;
+}
+
 /* Make sure all lists exist and drop entries that point to deleted goals */
-function normalizeV2(data) {
+function normalizeV2(data, now = new Date()) {
     const accounts = Array.isArray(data.accounts) ? data.accounts : [];
     const accountIds = new Set(accounts.map(a => a.id));
     // The account is optional (null = goal without account); goals from before
     // the switch existed count towards the overall progress
-    const goals = (Array.isArray(data.goals) ? data.goals : []).map(g => ({
-        ...g,
-        accountId: accountIds.has(g.accountId) ? g.accountId : null,
-        countsInTotal: typeof g.countsInTotal === 'boolean' ? g.countsInTotal : true
-    }));
+    const goals = (Array.isArray(data.goals) ? data.goals : []).map(g => {
+        const { prognoseOverrides, ...rest } = g;
+        const overrides = normalizeOverrides(g, now);
+        return {
+            ...rest,
+            accountId: accountIds.has(g.accountId) ? g.accountId : null,
+            countsInTotal: typeof g.countsInTotal === 'boolean' ? g.countsInTotal : true,
+            ...(overrides ? { prognoseOverrides: overrides } : {})
+        };
+    });
     const goalIds = new Set(goals.map(g => g.id));
     return {
         version: 2,
@@ -135,11 +155,34 @@ function normalizeV2(data) {
     };
 }
 
-/* Returns { data, migrated } */
-function migrate(data) {
-    if (!data || typeof data !== 'object') return { data: normalizeV2({}), migrated: false };
-    if (data.version === 2) return { data: normalizeV2(data), migrated: false };
-    return { data: migrateV1(data), migrated: true };
+/* Returns { data, migrated }; the result is always normalized v2 data */
+function migrate(data, now = new Date()) {
+    if (!data || typeof data !== 'object') return { data: normalizeV2({}, now), migrated: false };
+    if (data.version === 2) return { data: normalizeV2(data, now), migrated: false };
+    return { data: normalizeV2(migrateV1(data), now), migrated: true };
 }
 
-module.exports = { migrate };
+/* Check data a client wants to store. Returns null when it is fine,
+   otherwise a short reason. Orphans are not an error (normalizeV2 drops them). */
+function validateV2(data) {
+    if (!data || typeof data !== 'object' || data.version !== 2) return 'version 2 expected';
+    for (const key of ['accounts', 'goals', 'deposits', 'transfers']) {
+        if (!Array.isArray(data[key])) return `${key} must be a list`;
+    }
+    const isId = v => typeof v === 'number' && Number.isFinite(v);
+    const isDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+    const isAmount = v => typeof v === 'number' && Number.isFinite(v);
+    const unique = list => new Set(list.map(x => x.id)).size === list.length;
+
+    if (!data.accounts.every(a => a && isId(a.id) && typeof a.name === 'string')) return 'invalid account';
+    if (!data.goals.every(g => g && isId(g.id) && typeof g.name === 'string' && isAmount(g.target) && g.target >= 0 &&
+        (g.monthly === undefined || (isAmount(g.monthly) && g.monthly >= 0)))) return 'invalid goal';
+    if (!data.deposits.every(d => d && isId(d.id) && isId(d.goalId) && isDay(d.date) && isAmount(d.amount))) return 'invalid deposit';
+    if (!data.transfers.every(t => t && isId(t.id) && isId(t.fromGoalId) && isId(t.toGoalId) && isDay(t.date) && isAmount(t.amount) && t.amount > 0)) return 'invalid transfer';
+    for (const key of ['accounts', 'goals', 'deposits', 'transfers']) {
+        if (!unique(data[key])) return `duplicate id in ${key}`;
+    }
+    return null;
+}
+
+module.exports = { migrate, validateV2 };

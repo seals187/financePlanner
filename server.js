@@ -13,7 +13,8 @@ validateConfig();
 
 const { ensureAdmin, requireAuth, requireJson, registerAuthRoutes } = require('./server/auth');
 const { createBackup, listBackups, backupPath, readBackup, scheduleDailyBackup } = require('./server/backups');
-const { DATA_FILE, loadData, saveData, isValidData } = require('./server/store');
+const { DATA_FILE, loadData, saveData } = require('./server/store');
+const { validateV2 } = require('./server/migrate');
 
 fs.mkdirSync(config.dataDir, { recursive: true });
 ensureAdmin();
@@ -49,7 +50,8 @@ app.get('/api/data', (req, res) => {
 });
 
 app.post('/api/data', (req, res) => {
-    if (!isValidData(req.body)) return res.status(400).json({ error: 'invalid data' });
+    const reason = validateV2(req.body);
+    if (reason) return res.status(400).json({ error: 'invalid data: ' + reason });
     try {
         saveData(req.body);
         res.json({ success: true });
@@ -65,7 +67,7 @@ app.post('/api/import', (req, res) => {
         return res.status(400).json({ error: 'invalid file' });
     }
     createBackup(DATA_FILE, 'pre-restore');
-    saveData(data, { migrate: true });
+    saveData(data);
     res.json({ success: true });
 });
 
@@ -91,7 +93,7 @@ app.post('/api/backups/:name/restore', (req, res) => {
     const data = readBackup(req.params.name);
     if (!data) return res.status(404).json({ error: 'not found' });
     createBackup(DATA_FILE, 'pre-restore');
-    saveData(data, { migrate: true });
+    saveData(data);
     res.json({ success: true });
 });
 
