@@ -10,6 +10,9 @@
    - The Prognose is the month whose planned deposit reaches the target.
    - A target date in month M is met when the deposit of M is enough, so
      the Nötige Rate spreads the rest over the months up to and incl. M.
+   - Real deposits already made in the current month (options.paid) are
+     part of the balance, so the current month only plans what is still
+     missing of its planned amount; a fully paid month is not planned again.
    ========================================================= */
 (function (root, factory) {
     const isNode = typeof module === "object" && module.exports;
@@ -32,19 +35,26 @@
     }
 
     /* Rate needed to save `rest` in the months from `start` up to and incl.
-       `targetMonth`; override months pay their fixed amount instead */
-    function neededRate(rest, start, targetMonth, overrides) {
+       `targetMonth`; override months pay their fixed amount instead.
+       `paid` was already deposited in the first month: that month only
+       adds what is missing of its amount (max(0, rate - paid)). */
+    function neededRate(rest, start, targetMonth, overrides, paid = 0) {
         const months = D.monthsBetween(start, targetMonth) + 1;
         if (months <= 0) return { overdue: true };
         let fixed = 0;
         let free = 0;
+        let firstFree = false;
         for (let m = 0; m < months; m++) {
             const override = overrides[D.monthKey(D.addMonths(start, m))];
-            if (override > 0) fixed += override;
+            if (override > 0) fixed += m === 0 ? Math.max(0, override - paid) : override;
+            else if (m === 0 && paid > 0) firstFree = true;
             else free++;
         }
         const left = rest - fixed;
         if (left <= 0) return { amount: 0 };
+        // A rate not above what is paid adds nothing in the first month
+        if (firstFree && free > 0 && left / free <= paid) return { amount: Math.ceil(left / free) };
+        if (firstFree) return { amount: Math.ceil((left + paid) / (free + 1)) };
         // Every month has an override and they are not enough: the gap stays open
         return { amount: Math.ceil(free > 0 ? left / free : left) };
     }
@@ -57,20 +67,26 @@
 
     /* The plan of a goal with the balance `saved`.
        options.overrides replaces the stored forecast overrides (draft in the
-       forecast dialog), options.now the current day (tests).
+       forecast dialog), options.paid is what real deposits added in the
+       current month, options.now the current day (tests).
        Returns {
          start:    first plan month,
          saved:    balance the plan starts from,
          reached:  target already reached,
-         months:   [{ date, key, amount, custom, balance }] up to the forecast
-                   (balance = planned balance after that month, capped at the target),
+         months:   [{ date, key, amount, custom, paid, balance }] up to the forecast
+                   (amount = still to deposit in that month, paid = already deposited,
+                   balance = planned balance after that month, capped at the target),
          forecast: month in which the target is reached, or null,
          needed:   { amount } | { overdue: true } | null (no target date / reached),
-         onTime:   forecast is not after the target month; null without both
+         onTime:   forecast is not after the target month; null without both,
+         rates:    { count, custom } deposits still needed up to the forecast
+                   (custom = of these, months with their own amount), or null
        } */
-    function planGoal(goal, saved, { overrides = goal.prognoseOverrides || {}, now = new Date() } = {}) {
+    function planGoal(goal, saved, { overrides = goal.prognoseOverrides || {}, paid = 0, now = new Date() } = {}) {
         const target = goal.target || 0;
         const start = planStart(goal, now);
+        // Deposits only count for the current month (a later start has none yet)
+        const paidNow = start.getTime() === D.monthStart(now).getTime() ? Math.max(0, paid || 0) : 0;
         const reached = target > 0 && saved >= target;
         const lastOverride = lastOverrideKey(overrides);
         const months = [];
@@ -82,9 +98,11 @@
                 const date = D.addMonths(start, i);
                 const key = D.monthKey(date);
                 if (!(goal.monthly > 0) && (lastOverride === null || key > lastOverride)) break;
-                const amount = plannedAmount(goal, date, overrides);
+                const monthPaid = i === 0 ? paidNow : 0;
+                const amount = Math.max(0, plannedAmount(goal, date, overrides) - monthPaid);
+                if (i === 0 && monthPaid > 0 && amount === 0) continue;
                 balance += amount;
-                months.push({ date, key, amount, custom: overrides[key] > 0, balance: Math.min(balance, target) });
+                months.push({ date, key, amount, custom: overrides[key] > 0, paid: monthPaid, balance: Math.min(balance, target) });
                 if (balance >= target) {
                     forecast = date;
                     break;
@@ -93,9 +111,11 @@
         }
 
         const targetMonth = goal.targetDate ? D.monthStart(D.parseIso(goal.targetDate)) : null;
-        const needed = targetMonth && target > saved ? neededRate(target - saved, start, targetMonth, overrides) : null;
+        const needed = targetMonth && target > saved ? neededRate(target - saved, start, targetMonth, overrides, paidNow) : null;
         const onTime = forecast && targetMonth ? forecast <= targetMonth : null;
-        return { start, saved, reached, months, forecast, needed, onTime };
+        const due = months.filter(m => m.amount > 0);
+        const rates = forecast ? { count: due.length, custom: due.filter(m => m.custom).length } : null;
+        return { start, saved, reached, months, forecast, needed, onTime, rates };
     }
 
     /* Planned balance at the start of `month` (deposits of earlier months only) */

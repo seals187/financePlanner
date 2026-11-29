@@ -89,3 +89,52 @@ test('balanceBefore excludes the deposit of the month itself', () => {
     assert.equal(balanceBefore(plan, month(2026, 4)), 400);
     assert.equal(balanceBefore(plan, month(2027, 1)), 600);
 });
+
+test('a fully paid current month is not planned again', () => {
+    // 500 of 600 saved, 100 of it deposited this month: next deposit in April
+    const plan = planGoal({ target: 600, monthly: 100 }, 500, { now, paid: 100 });
+    assert.deepEqual(plan.forecast, month(2026, 4));
+    assert.deepEqual(plan.rates, { count: 1, custom: 0 });
+    // Without knowing about the deposit the plan would add March again
+    assert.deepEqual(planGoal({ target: 600, monthly: 100 }, 500, { now }).forecast, month(2026, 3));
+});
+
+test('a partly paid current month plans only what is missing', () => {
+    const plan = planGoal({ target: 1000, monthly: 100 }, 40, { now, paid: 40 });
+    assert.equal(plan.months[0].amount, 60);
+    assert.equal(plan.months[0].paid, 40);
+    assert.deepEqual(plan.forecast, month(2026, 12));
+    assert.equal(plan.rates.count, 10);
+});
+
+test('a paid override month is not counted twice', () => {
+    // 2000 planned for March (13th salary) and already deposited
+    const goal = { target: 3000, monthly: 500, prognoseOverrides: { '2026-03': 2000 } };
+    const paid = planGoal(goal, 2000, { now, paid: 2000 });
+    assert.deepEqual(paid.forecast, month(2026, 5));
+    assert.deepEqual(paid.months.map(m => m.amount), [500, 500]);
+    assert.deepEqual(paid.rates, { count: 2, custom: 0 });
+});
+
+test('remaining rates include the months with their own amount', () => {
+    // 6000 open, 500 a month from March, 2000 in December: 10 deposits instead of 12
+    const goal = { target: 6000, monthly: 500, prognoseOverrides: { '2026-12': 2000 } };
+    const plan = planGoal(goal, 0, { now });
+    assert.deepEqual(plan.rates, { count: 10, custom: 1 });
+    assert.deepEqual(plan.forecast, month(2026, 12));
+    assert.equal(planGoal({ target: 6000, monthly: 500 }, 0, { now }).rates.count, 12);
+    assert.equal(planGoal({ target: 900, monthly: 0 }, 0, { now }).rates, null);
+});
+
+test('paid deposits count for the needed rate of the current month', () => {
+    // 1000 by June, 300 already deposited in March: 700 for April..June
+    const goal = { target: 1000, targetDate: '2026-06-30' };
+    assert.deepEqual(planGoal(goal, 300, { now, paid: 300 }).needed, { amount: 234 });
+    // A small deposit: March still has to add the rest of its rate
+    const small = planGoal(goal, 40, { now, paid: 40 }).needed.amount;
+    assert.equal(small, 250);
+    const plan = planGoal({ ...goal, monthly: small }, 40, { now, paid: 40 });
+    assert.deepEqual(plan.forecast, month(2026, 6));
+    // A goal that starts later ignores this month's deposits
+    assert.deepEqual(planGoal({ target: 200, monthly: 100, startDate: '2026-06-01' }, 0, { now, paid: 100 }).forecast, month(2026, 7));
+});

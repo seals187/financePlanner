@@ -54,10 +54,12 @@ function goalDraft() {
     };
 
     // Without a typed rate the needed rate becomes the rate
-    const rate = Plan.planGoal(draft, initial).needed;
+    // Deposits of this month are already in the balance of the goal being edited
+    const options = { paid: goalFormState.goalId ? paidThisMonth(goalFormState.goalId) : 0 };
+    const rate = Plan.planGoal(draft, initial, options).needed;
     const needed = rate ? (rate.overdue ? -1 : rate.amount) : null; // -1 = date too early
     const monthly = typedMonthly > 0 ? typedMonthly : (needed > 0 ? needed : 0);
-    const plan = Plan.planGoal({ ...draft, monthly }, initial);
+    const plan = Plan.planGoal({ ...draft, monthly }, initial, options);
     const forecast = plan.reached ? monthStart(new Date()) : plan.forecast;
 
     return { target, initial, monthly, typedMonthly, needed, targetDate, startMonth: plan.start, forecast, onTime: plan.onTime };

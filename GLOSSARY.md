@@ -59,8 +59,12 @@ Was für ein Ziel in einem bestimmten Kalendermonat eingeplant ist: die Monatsra
 _Avoid_: Override, Prognose-Anpassung
 
 **Prognose**:
-Der Monat, in dem die geplanten Beträge den Zielbetrag voraussichtlich erreichen, also der Monat der letzten nötigen Einzahlung.
+Der Monat, in dem die geplanten Beträge den Zielbetrag voraussichtlich erreichen, also der Monat der letzten nötigen Einzahlung. Was im laufenden Monat schon eingezahlt wurde, wird vom geplanten Betrag dieses Monats abgezogen und nicht nochmals eingeplant.
 _Avoid_: Erreichdatum, Forecast
+
+**Offene Raten**:
+Die Anzahl Einzahlungen, die bis zur Prognose noch nötig sind, Monate mit abweichendem geplantem Betrag eingeschlossen.
+_Avoid_: Restmonate, Laufzeit
 
 **Nötige Rate**:
 Die monatliche Einzahlung, mit der die Prognose spätestens im Monat des Zieldatums liegt; der Zielmonat selbst zählt mit. Monate mit abweichendem geplantem Betrag sind davon abgezogen. Liegt die Rate darunter, verfehlt die Prognose das Zieldatum.

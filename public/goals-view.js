@@ -460,7 +460,8 @@ function renderGoalBody(goal, mobile) {
     }
     html +=
         '<div class="stat-grid">' +
-            '<div class="stat"><span>' + (reached ? t("detail.reachedLabel") : t("detail.forecast")) + '</span><strong>' + forecastText + '</strong></div>' +
+            '<div class="stat"><span>' + (reached ? t("detail.reachedLabel") : t("detail.forecast")) + '</span><strong>' + forecastText + '</strong>' +
+                (!reached && plan.rates ? '<small>' + ratesText(plan) + '</small>' : '') + '</div>' +
             '<div class="stat"><span>' + t("detail.targetDate") + '</span><strong>' + (target ? formatDate(goal.targetDate) : "–") + '</strong></div>' +
             '<div class="stat"><span>' + t("detail.rate") + '</span><strong>' + (goal.monthly > 0 ? money(goal.monthly) : "–") + '</strong></div>' +
             '<div class="stat"><span>' + t("detail.needed") + '</span><strong>' + neededText + '</strong></div>' +

@@ -254,9 +254,26 @@ function realDepositsBetween(from, to, goalList = goals) {
     return Ledger.realDepositsBetween(book(), from, to, goalList);
 }
 
+/* Real deposits of a goal in the current month */
+function paidThisMonth(goalId) {
+    const from = monthStart(new Date());
+    return realDepositsBetween(from, addMonths(from, 1)).filter(d => d.goalId === goalId).reduce((s, d) => s + d.amount, 0);
+}
+
 /* Plan of a goal (see plan.js); `overrides` replaces the stored forecast overrides */
 function goalPlan(goal, overrides) {
-    return Plan.planGoal(goal, savedForGoal(goal.id), overrides ? { overrides } : {});
+    const options = { paid: paidThisMonth(goal.id) };
+    if (overrides) options.overrides = overrides;
+    return Plan.planGoal(goal, savedForGoal(goal.id), options);
+}
+
+/* "noch 9 Raten · davon 1 angepasst", or "" without a forecast */
+function ratesText(plan) {
+    if (!plan.rates) return "";
+    const r = plan.rates;
+    let text = r.count === 1 ? t("rates.one") : tf("rates.many", { count: r.count });
+    if (r.custom > 0) text += " · " + tf("rates.custom", { count: r.custom });
+    return text;
 }
 
 /* Prognose month, or null when reached or not planned */
@@ -726,9 +743,10 @@ function updatePrognose() {
             '<td>' + m.date.toLocaleDateString(getLocale(), { month: "long", year: "numeric" }) + '</td>' +
             '<td>' + money(m.balance) + '</td>' +
             '<td class="muted">' + Math.round((m.balance / goal.target) * 100) + '%</td>' +
-            '<td><button type="button" class="link-btn' + (m.custom ? ' custom' : '') + '" onclick="openPrognoseEditModal(\'' + m.key + '\')">' + money(m.amount) + (m.custom ? ' ✎' : '') + '</button></td>' +
+            '<td><button type="button" class="link-btn' + (m.custom ? ' custom' : '') + '" onclick="openPrognoseEditModal(\'' + m.key + '\')">' + money(m.amount) + (m.custom ? ' ✎' : '') + '</button>' + (m.paid > 0 ? '<div class="muted prognose-paid">' + tf("prognose.paid", { amount: money(m.paid) }) + '</div>' : '') + '</td>' +
         '</tr>').join("");
     document.getElementById("prognose-table").innerHTML = rows || '<tr><td colspan="4" class="muted">' + t("goal.noMonthly") + '</td></tr>';
+    document.getElementById("prognose-rates-display").textContent = plan.reached ? t("rates.none") : (ratesText(plan) || "–");
 }
 
 /* Edit the planned amount of one calendar month ("YYYY-MM") */

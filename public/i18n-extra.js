@@ -5,6 +5,12 @@
    keys defined here win.
    ========================================================= */
 Object.assign(translations.de, {
+    "rates.label": "Bis zum Ziel",
+    "rates.one": "noch 1 Rate",
+    "rates.many": "noch {count} Raten",
+    "rates.custom": "davon {count} angepasst",
+    "rates.none": "erreicht",
+    "prognose.paid": "{amount} schon eingezahlt",
     "msg.saveFailed": "Speichern fehlgeschlagen. Bitte Verbindung prüfen – der zuletzt gespeicherte Stand wird neu geladen.",
     "ledger.wouldGoNegative": "Nicht möglich: Der Stand von «{name}» würde auf {amount} fallen. Von diesem Ziel wurde schon Geld umgebucht.",
     "prognose.save": "Speichern",
@@ -257,6 +263,12 @@ Object.assign(translations.de, {
 });
 
 Object.assign(translations.en, {
+    "rates.label": "Until reached",
+    "rates.one": "1 deposit left",
+    "rates.many": "{count} deposits left",
+    "rates.custom": "{count} adjusted",
+    "rates.none": "reached",
+    "prognose.paid": "{amount} already deposited",
     "msg.saveFailed": "Saving failed. Please check the connection – the last saved state is loaded again.",
     "ledger.wouldGoNegative": "Not possible: the balance of «{name}» would drop to {amount}. Money has already been transferred away from this goal.",
     "prognose.save": "Save",
@@ -509,6 +521,12 @@ Object.assign(translations.en, {
 });
 
 Object.assign(translations.fr, {
+    "rates.label": "Jusqu'à l'objectif",
+    "rates.one": "encore 1 versement",
+    "rates.many": "encore {count} versements",
+    "rates.custom": "dont {count} ajusté(s)",
+    "rates.none": "atteint",
+    "prognose.paid": "{amount} déjà versé",
     "msg.saveFailed": "L'enregistrement a échoué. Vérifie la connexion – le dernier état enregistré est rechargé.",
     "ledger.wouldGoNegative": "Impossible : le solde de «{name}» tomberait à {amount}. De l'argent a déjà été transféré depuis cet objectif.",
     "prognose.save": "Enregistrer",
