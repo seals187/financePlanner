@@ -267,13 +267,13 @@ function goalPlan(goal, overrides) {
     return Plan.planGoal(goal, savedForGoal(goal.id), options);
 }
 
-/* "noch 9 Raten · davon 1 angepasst", or "" without a forecast */
-function ratesText(plan) {
-    if (!plan.rates) return "";
+/* Lines like ["noch 9 Raten", "davon 1 angepasst"]; [] without a forecast */
+function ratesLines(plan) {
+    if (!plan.rates) return [];
     const r = plan.rates;
-    let text = r.count === 1 ? t("rates.one") : tf("rates.many", { count: r.count });
-    if (r.custom > 0) text += " · " + tf("rates.custom", { count: r.custom });
-    return text;
+    const lines = [r.count === 1 ? t("rates.one") : tf("rates.many", { count: r.count })];
+    if (r.custom > 0) lines.push(tf("rates.custom", { count: r.custom }));
+    return lines;
 }
 
 /* Prognose month, or null when reached or not planned */
@@ -746,7 +746,8 @@ function updatePrognose() {
             '<td><button type="button" class="link-btn' + (m.custom ? ' custom' : '') + '" onclick="openPrognoseEditModal(\'' + m.key + '\')">' + money(m.amount) + (m.custom ? ' ✎' : '') + '</button>' + (m.paid > 0 ? '<div class="muted prognose-paid">' + tf("prognose.paid", { amount: money(m.paid) }) + '</div>' : '') + '</td>' +
         '</tr>').join("");
     document.getElementById("prognose-table").innerHTML = rows || '<tr><td colspan="4" class="muted">' + t("goal.noMonthly") + '</td></tr>';
-    document.getElementById("prognose-rates-display").textContent = plan.reached ? t("rates.none") : (ratesText(plan) || "–");
+    document.getElementById("prognose-rates-display").textContent = plan.reached ? t("rates.none") : (plan.rates ? String(plan.rates.count) : "–");
+    document.getElementById("prognose-rates-custom").textContent = plan.rates && plan.rates.custom > 0 ? tf("rates.custom", { count: plan.rates.custom }) : "";
 }
 
 /* Edit the planned amount of one calendar month ("YYYY-MM") */

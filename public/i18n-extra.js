@@ -5,7 +5,7 @@
    keys defined here win.
    ========================================================= */
 Object.assign(translations.de, {
-    "rates.label": "Bis zum Ziel",
+    "rates.label": "Offene Raten",
     "rates.one": "noch 1 Rate",
     "rates.many": "noch {count} Raten",
     "rates.custom": "davon {count} angepasst",
@@ -263,7 +263,7 @@ Object.assign(translations.de, {
 });
 
 Object.assign(translations.en, {
-    "rates.label": "Until reached",
+    "rates.label": "Deposits left",
     "rates.one": "1 deposit left",
     "rates.many": "{count} deposits left",
     "rates.custom": "{count} adjusted",
@@ -521,7 +521,7 @@ Object.assign(translations.en, {
 });
 
 Object.assign(translations.fr, {
-    "rates.label": "Jusqu'à l'objectif",
+    "rates.label": "Versements restants",
     "rates.one": "encore 1 versement",
     "rates.many": "encore {count} versements",
     "rates.custom": "dont {count} ajusté(s)",
