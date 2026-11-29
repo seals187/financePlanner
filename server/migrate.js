@@ -9,8 +9,8 @@
    {
      version: 2,
      accounts:  [{ id, name, bank, ibanLast4, color }],
-     goals:     [{ id, name, target, monthly, targetDate, startDate, accountId,
-                   category, tags, notes, icon, color?, prognoseOverrides?, createdAt }],
+     goals:     [{ id, name, target, monthly, targetDate, startDate, accountId (or null),
+                   countsInTotal, category, tags, notes, icon, color?, prognoseOverrides?, createdAt }],
      deposits:  [{ id, goalId, date, amount, comment, kind: "deposit" | "initial" }],
      transfers: [{ id, fromGoalId, toGoalId, date, amount, comment }]
    }
@@ -116,11 +116,19 @@ function migrateV1(data) {
 
 /* Make sure all lists exist and drop entries that point to deleted goals */
 function normalizeV2(data) {
-    const goals = Array.isArray(data.goals) ? data.goals : [];
+    const accounts = Array.isArray(data.accounts) ? data.accounts : [];
+    const accountIds = new Set(accounts.map(a => a.id));
+    // The account is optional (null = goal without account); goals from before
+    // the switch existed count towards the overall progress
+    const goals = (Array.isArray(data.goals) ? data.goals : []).map(g => ({
+        ...g,
+        accountId: accountIds.has(g.accountId) ? g.accountId : null,
+        countsInTotal: typeof g.countsInTotal === 'boolean' ? g.countsInTotal : true
+    }));
     const goalIds = new Set(goals.map(g => g.id));
     return {
         version: 2,
-        accounts: Array.isArray(data.accounts) ? data.accounts : [],
+        accounts,
         goals,
         deposits: (Array.isArray(data.deposits) ? data.deposits : []).filter(d => goalIds.has(d.goalId)),
         transfers: (Array.isArray(data.transfers) ? data.transfers : []).filter(t => goalIds.has(t.fromGoalId) && goalIds.has(t.toGoalId))

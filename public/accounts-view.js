@@ -116,7 +116,8 @@ function renderAccountKpis() {
 
     // Extra = real deposits this month beyond the planned rates
     const monthFrom = monthStart(new Date());
-    const thisMonth = realDepositsBetween(monthFrom, addMonths(monthFrom, 1)).reduce((s, d) => s + d.amount, 0);
+    const onAccounts = goals.filter(g => accountById(g.accountId));
+    const thisMonth = realDepositsBetween(monthFrom, addMonths(monthFrom, 1), onAccounts).reduce((s, d) => s + d.amount, 0);
     const extra = Math.max(0, thisMonth - inflow);
 
     const unused = accounts.find(a => accountBalance(a.id) === 0);
@@ -387,23 +388,26 @@ function renderAccountDeleteArea(account) {
     let html = '<div class="danger-title">' + t("accounts.deleteTitle") + '</div>';
     if (goalsHere.length === 0) {
         html += '<button type="button" class="btn-danger" onclick="deleteAccount(' + account.id + ')">' + t("accounts.delete") + '</button>';
-    } else if (others.length === 0) {
-        html += '<p class="muted-hint">' + t("accounts.deleteOnlyAccount") + '</p>';
     } else {
+        // Goals keep their balance: they move to another account or lose theirs
         html += '<p class="muted-hint">' + tf("accounts.deleteMoveHint", { n: goalsHere.length }) + '</p>' +
-            '<div class="danger-row"><select id="account-move-target">' + others.map(a => '<option value="' + a.id + '">' + escapeHtml(a.name) + '</option>').join("") + '</select>' +
-            '<button type="button" class="btn-danger" onclick="deleteAccount(' + account.id + ', Number(document.getElementById(\'account-move-target\').value))">' + t("accounts.moveAndDelete") + '</button></div>';
+            '<div class="danger-row"><select id="account-move-target">' +
+                '<option value="">' + escapeHtml(t("form.noAccount")) + '</option>' +
+                others.map(a => '<option value="' + a.id + '">' + escapeHtml(a.name) + '</option>').join("") + '</select>' +
+            '<button type="button" class="btn-danger" onclick="deleteAccount(' + account.id + ', document.getElementById(\'account-move-target\').value)">' + t("accounts.moveAndDelete") + '</button></div>';
     }
     area.innerHTML = html;
     area.classList.remove("hidden");
 }
 
-function deleteAccount(accountId, moveToId = null) {
+/* Delete an account; its goals move to moveTo (an account id, or "" / null
+   for no account) and keep their balance and movements */
+function deleteAccount(accountId, moveTo = null) {
     const account = accountById(accountId);
     if (!account) return;
     if (!confirm(tf("accounts.deleteConfirm", { name: account.name }))) return;
-    if (moveToId !== null) goals.forEach(g => { if (g.accountId === accountId) g.accountId = moveToId; });
-    if (goalsOfAccount(accountId).length > 0) return;
+    const target = accountById(Number(moveTo)) && Number(moveTo) !== accountId ? Number(moveTo) : null;
+    goals.forEach(g => { if (g.accountId === accountId) g.accountId = target; });
     accounts = accounts.filter(a => a.id !== accountId);
     if (selectedAccountId === accountId) selectedAccountId = null;
     save();

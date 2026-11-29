@@ -1,11 +1,11 @@
 # financePlanner
 
-Persönliche Sparplanung eines Haushalts: Geld wird auf Ziele angespart, die auf realen Konten liegen, und der Fortschritt wird verfolgt.
+Persönliche Sparplanung eines Haushalts: Geld wird auf Ziele angespart oder abbezahlt, die meist auf realen Konten liegen, und der Fortschritt wird verfolgt.
 
 ## Ziele und Geld
 
 **Ziel**:
-Ein Sparvorhaben mit Zielbetrag, optional mit Monatsrate, Start- und Zieldatum. Liegt auf genau einem Konto.
+Ein Vorhaben mit Zielbetrag, dessen Fortschritt verfolgt wird, sei es Ansparen oder Abzahlen. Optional mit Monatsrate, Start- und Zieldatum. Liegt auf höchstens einem Konto.
 _Avoid_: Goal, Sparziel, Topf
 
 **Monatsrate**:
@@ -33,14 +33,22 @@ Die Summe aller Einzahlungen eines Ziels plus eingehende minus ausgehende Umbuch
 _Avoid_: Saldo, amount
 
 **Konto**:
-Ein reales Bankkonto (Name, Bank, letzte IBAN-Ziffern), auf dem das Geld eines oder mehrerer Ziele liegt. Sein Betrag ist die Summe der Stände seiner Ziele.
+Ein reales Bankkonto (Name, Bank, letzte IBAN-Ziffern), auf dem das Geld eines oder mehrerer Ziele liegt. Sein Betrag ist die Summe der Stände seiner Ziele. Wird es gelöscht, bleiben seine Ziele samt Stand als kontolose Ziele bestehen.
 _Avoid_: Account, Topf
+
+**Kontoloses Ziel**:
+Ein Ziel, das keinem Konto zugeordnet ist, z.B. eine Abzahlung oder Geld, dessen Ort nicht festgehalten wird.
+_Avoid_: Tracking-Ziel, Ziel ohne Konto
 
 **Zufluss pro Monat**:
 Die Summe der Monatsraten aller aktiven Ziele eines Kontos.
 _Avoid_: Kontobudget
 
 ## Planung
+
+**Gesamtfortschritt**:
+Die Summe der Stände und Zielbeträge aller Ziele, die zum Gesamtfortschritt zählen. Ein Ziel kann davon ausgenommen werden, etwa eine Abzahlung, deren Geld den Haushalt verlassen hat. Ausgenommene Ziele fehlen in allen Geldsummen und -verläufen, zählen aber weiter als Ziele (erreicht, Kategorie, Meilensteine).
+_Avoid_: Gesamtstand, Vermögen, Total
 
 **Prognose**:
 Der Monat, in dem ein Ziel bei gleichbleibender Rate voraussichtlich erreicht wird.

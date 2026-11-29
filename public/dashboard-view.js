@@ -31,9 +31,10 @@ function sumDeposits(list) {
     return list.reduce((s, d) => s + d.amount, 0);
 }
 
-/* Total balance of all goals at the end of the given day */
+/* Total balance of the goals counted in the overall progress at the end of
+   the given day; transfers to excluded goals (e.g. a payoff) lower it */
 function totalBalanceAt(date) {
-    return deposits.filter(d => parseIso(d.date) <= date).reduce((s, d) => s + d.amount, 0);
+    return balanceOfGoalsAt(countedGoals(), date);
 }
 
 /* Projected total per month until every goal with a rate is reached */
@@ -49,7 +50,7 @@ function projectTotals() {
     for (let k = 0; k <= months; k++) {
         const date = addMonths(now, k);
         let total = 0;
-        goals.forEach(g => {
+        countedGoals().forEach(g => {
             const saved = savedForGoal(g.id);
             if (saved >= g.target || !(g.monthly > 0)) {
                 total += saved;
@@ -76,14 +77,16 @@ function renderDashboard() {
     const to = addMonths(months[months.length - 1], 1);
     const prevFrom = addMonths(from, -months.length);
 
-    const totalSaved = goals.reduce((s, g) => s + savedForGoal(g.id), 0);
-    const totalTarget = goals.reduce((s, g) => s + (g.target || 0), 0);
+    // Money figures only use goals counted in the overall progress
+    const counted = countedGoals();
+    const totalSaved = counted.reduce((s, g) => s + savedForGoal(g.id), 0);
+    const totalTarget = counted.reduce((s, g) => s + (g.target || 0), 0);
     const pct = totalTarget > 0 ? Math.min((totalSaved / totalTarget) * 100, 100) : 0;
-    const savedInRange = sumDeposits(realDepositsBetween(from, to));
-    const savedPrev = sumDeposits(realDepositsBetween(prevFrom, from));
+    const savedInRange = sumDeposits(realDepositsBetween(from, to, counted));
+    const savedPrev = sumDeposits(realDepositsBetween(prevFrom, from, counted));
     const change = savedPrev > 0 ? Math.round(((savedInRange - savedPrev) / savedPrev) * 100) : null;
     const average = savedInRange / months.length;
-    const plan = totalMonthlyRate(goals.filter(isGoalActive));
+    const plan = totalMonthlyRate(counted.filter(isGoalActive));
     const reached = goals.filter(isReached);
     const projection = projectTotals();
     const allReachedText = projection.allReachedAt ? formatMonthYear(projection.allReachedAt) : null;
@@ -128,7 +131,8 @@ function renderDashboard() {
 
 /* Bar chart: real deposits per month; the current month is highlighted */
 function renderDepositBars(months) {
-    const values = months.map(m => sumDeposits(realDepositsBetween(m, addMonths(m, 1))));
+    const counted = countedGoals();
+    const values = months.map(m => sumDeposits(realDepositsBetween(m, addMonths(m, 1), counted)));
     const max = Math.max(...values, 1);
     const current = values[values.length - 1];
 
@@ -182,7 +186,7 @@ function renderForecastChart(projection, rangeFrom) {
     history.push({ date: now, total: totalBalanceAt(now) });
 
     const end = projection.points.length ? projection.points[projection.points.length - 1].date : addMonths(monthStart(now), 12);
-    const totalTarget = goals.reduce((s, g) => s + (g.target || 0), 0);
+    const totalTarget = countedGoals().reduce((s, g) => s + (g.target || 0), 0);
     const maxY = Math.max(totalTarget, ...history.map(p => p.total), ...projection.points.map(p => p.total), 1);
     const x = date => ((date - historyStart) / (end - historyStart)) * 1000;
     const y = value => 280 - (value / maxY) * 250;

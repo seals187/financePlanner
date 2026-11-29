@@ -65,6 +65,7 @@ function getVisibleGoals() {
         if (goalFilter === "reached") return reached;
         if (goalFilter === "active") return !reached;
         if (goalFilter === "dated") return Boolean(goal.targetDate) && !(reached && settings.hideReached);
+        if (goalFilter === "noacc") return !accountById(goal.accountId) && !(reached && settings.hideReached);
         if (goalFilter.startsWith("acc:")) {
             return goal.accountId === Number(goalFilter.slice(4)) && !(reached && settings.hideReached);
         }
@@ -84,6 +85,11 @@ function goalSubtitle(goal) {
     const target = targetDateOf(goal);
     if (target) return tf("detail.targetAt", { date: formatMonthYear(target) });
     return t("detail.noRate");
+}
+
+/* " · nicht im Gesamtfortschritt" for goals left out of the overall progress */
+function excludedHint(goal) {
+    return isCountedInTotal(goal) ? '' : ' · <span class="excluded-hint">' + t("goal.notInTotal") + '</span>';
 }
 
 function goalPercent(goal) {
@@ -253,6 +259,7 @@ function renderGoalChips() {
     usedAccounts.forEach(a => {
         html += chip("acc:" + a.id, escapeHtml(a.name));
     });
+    if (goalsWithoutAccount().length > 0) html += chip("noacc", t("filter.noAccount"));
     chipsEl.innerHTML = html;
 
     if (reached.length === 0) {
@@ -383,7 +390,7 @@ function renderGoalCards(list) {
             '" style="--gc:' + goalDisplayColor(goal) + '" onclick="selectGoal(' + goal.id + ')">' +
             '<div class="gcard-head">' +
                 '<span class="gicon">' + goalIconSvg(goal, 18) + '</span>' +
-                '<div class="gcard-title"><div class="gcard-name">' + escapeHtml(goal.name) + '</div><div class="gcard-sub">' + goalSubtitle(goal) + '</div></div>' +
+                '<div class="gcard-title"><div class="gcard-name">' + escapeHtml(goal.name) + '</div><div class="gcard-sub">' + goalSubtitle(goal) + excludedHint(goal) + '</div></div>' +
                 '<div class="gcard-pct">' + (reached ? icon("check", 20) : Math.round(pct) + '%') + '</div>' +
             '</div>' +
             '<div class="mini-tl">' +
@@ -422,7 +429,7 @@ function renderDetailPanel(goal) {
     const saved = savedForGoal(goal.id);
     const pct = goalPercent(goal);
     const account = accountById(goal.accountId);
-    const sub = (account ? [account.name] : []).concat(goal.tags || []).map(escapeHtml).join(" · ");
+    const sub = [account ? account.name : t("form.noAccount")].concat(goal.tags || []).map(escapeHtml).join(" · ");
 
     return '<div class="panel detail" style="--gc:' + goalDisplayColor(goal) + '">' +
         '<div class="detail-top">' +
@@ -435,7 +442,7 @@ function renderDetailPanel(goal) {
             '</div>' +
         '</div>' +
         '<div class="detail-name">' + escapeHtml(goal.name) + '</div>' +
-        (sub ? '<div class="detail-sub">' + sub + '</div>' : '') +
+        (sub ? '<div class="detail-sub">' + sub + excludedHint(goal) + '</div>' : '') +
         '<div class="detail-hero">' +
             progressRing(pct, 84, 8) +
             '<div><div class="detail-amount">' + money(saved) + '</div><div class="detail-of">' + tf("detail.of", { amount: plainNumber(goal.target) }) + (goalRest(goal) > 0 ? ' · ' + restHtml(goalRest(goal)) : '') + '</div></div>' +

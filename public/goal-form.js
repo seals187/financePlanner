@@ -12,7 +12,7 @@ let goalFormState = null; // { goalId, step, values, errors, addingTag }
 function emptyGoalValues() {
     return {
         name: "", icon: "target", color: "", target: "", initial: "", monthly: "", targetDate: "", startDate: "",
-        accountId: accounts.length ? accounts[0].id : null, category: "", tags: [], notes: ""
+        accountId: null, countsInTotal: false, category: "", tags: [], notes: ""
     };
 }
 
@@ -23,9 +23,12 @@ function startGoalForm(goalId) {
         name: goal.name, icon: goal.icon || "target", color: goal.color || "", target: goal.target || "", initial: "",
         monthly: goal.monthly || "", targetDate: goal.targetDate || "",
         startDate: goal.startDate || "",
-        accountId: goal.accountId, category: goal.category || "", tags: [...(goal.tags || [])], notes: goal.notes || ""
+        accountId: accountById(goal.accountId) ? goal.accountId : null, countsInTotal: isCountedInTotal(goal),
+        category: goal.category || "", tags: [...(goal.tags || [])], notes: goal.notes || ""
     } : emptyGoalValues();
-    goalFormState = { goalId: goal ? goal.id : null, step: 1, values, errors: {}, addingTag: false };
+    // countsTouched: the overall-progress switch no longer follows the account.
+    // Only a new goal whose switch was never set by hand follows it.
+    goalFormState = { goalId: goal ? goal.id : null, step: 1, values, errors: {}, addingTag: false, countsTouched: Boolean(goal) };
 }
 
 function cancelGoalForm() {
@@ -94,7 +97,9 @@ function renderGoalForm() {
             'title="' + t("color." + key) + '" aria-label="' + t("color." + key) + '" onclick="setGoalFormValue(\'color\', \'' + key + '\', true)"></button>'
         ).join("");
 
-    const accountChips = accounts.map(a =>
+    const accountChips =
+        '<button type="button" class="chip' + (v.accountId === null ? ' active' : '') + '" onclick="setGoalFormValue(\'accountId\', null, true)">' + t("form.noAccount") + '</button>' +
+        accounts.map(a =>
         '<button type="button" class="chip' + (v.accountId === a.id ? ' active' : '') + '" onclick="setGoalFormValue(\'accountId\', ' + a.id + ', true)">' + escapeHtml(a.name) + '</button>'
     ).join("") + '<button type="button" class="chip chip-dashed" onclick="openAccountModal(null, { onSaved: id => setGoalFormValue(\'accountId\', id, true) })">' + icon("plus", 12) + ' ' + t("form.newAccount") + '</button>';
 
@@ -142,7 +147,9 @@ function renderGoalForm() {
                         '<input type="date" id="gf-targetDate" value="' + escapeHtml(v.targetDate) + '" min="' + todayIso() + '" oninput="setGoalFormValue(\'targetDate\', this.value)">' + err("targetDate") + '</div>' +
                     '</div>' +
                     '<div class="field-hint gf-rate-hint">' + t("form.rateOrDate") + '</div>' + err("rate") +
-                    '<div class="field"><label>' + t("form.account") + '</label><div class="chips chips-wrap">' + accountChips + '</div>' + err("account") + '</div>' +
+                    '<div class="field"><label>' + t("form.account") + '</label><div class="chips chips-wrap">' + accountChips + '</div></div>' +
+                    '<div class="field gf-switch-row"><div><label>' + t("form.countsInTotal") + '</label><div class="field-hint">' + t("form.countsInTotalHint") + '</div></div>' +
+                        toggleHtml(v.countsInTotal, "toggleGoalCountsInTotal()", t("form.countsInTotal")) + '</div>' +
                 '</div>' +
                 '<div class="gf-extra">' +
                     '<div class="gf-extra-title s2-only">' + t("form.moreOptional") + '</div>' +
@@ -178,10 +185,18 @@ function goalMonthlyPlaceholder() {
 /* Update a value; chips etc. re-render the form, typing only updates the preview */
 function setGoalFormValue(key, value, rerender = false) {
     goalFormState.values[key] = value;
+    // A new goal counts towards the overall progress when it lies on an account
+    if (key === "accountId" && !goalFormState.countsTouched) goalFormState.values.countsInTotal = value !== null;
     delete goalFormState.errors[key];
     if (key === "monthly" || key === "targetDate") delete goalFormState.errors.rate;
     if (rerender) renderGoalForm();
     else updateGoalFormPreview();
+}
+
+function toggleGoalCountsInTotal() {
+    goalFormState.values.countsInTotal = !goalFormState.values.countsInTotal;
+    goalFormState.countsTouched = true;
+    renderGoalForm();
 }
 
 function setGoalFormStep(step) {
@@ -332,7 +347,6 @@ function validateGoalForm(basicOnly = false) {
     const errors = {};
     if (!v.name.trim()) errors.name = t("form.errName");
     if (!(Number(v.target) > 0)) errors.target = t("form.errTarget");
-    if (!accountById(v.accountId)) errors.account = t("form.errAccount");
     if (!(Number(v.monthly) > 0) && !v.targetDate) errors.rate = t("form.errRateOrDate");
     if (v.targetDate && goalDraft().needed === -1 && !goalFormState.goalId) errors.targetDate = t("form.checkDateTooEarly");
     if (!basicOnly && Number(v.initial) < 0) errors.initial = t("form.errTarget");
@@ -356,7 +370,8 @@ function submitGoalForm() {
         monthly: d.monthly,
         targetDate: v.targetDate || null,
         startDate: v.startDate || null,
-        accountId: v.accountId,
+        accountId: accountById(v.accountId) ? v.accountId : null,
+        countsInTotal: Boolean(v.countsInTotal),
         category: v.category,
         tags: v.tags,
         notes: v.notes.trim()

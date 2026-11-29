@@ -264,6 +264,33 @@ function savedForGoal(goalId) {
     return Math.round(sum * 100) / 100;
 }
 
+/* Goals without an account (accountId null) */
+function goalsWithoutAccount() {
+    return goals.filter(g => !accountById(g.accountId));
+}
+
+/* Whether a goal's money counts towards the overall progress on the dashboard */
+function isCountedInTotal(goal) {
+    return goal.countsInTotal !== false;
+}
+
+function countedGoals() {
+    return goals.filter(isCountedInTotal);
+}
+
+/* Balance of the given goals at the end of a day (deposits and transfers) */
+function balanceOfGoalsAt(list, date) {
+    const ids = new Set(list.map(g => g.id));
+    let sum = 0;
+    for (const d of deposits) if (ids.has(d.goalId) && parseIso(d.date) <= date) sum += d.amount;
+    for (const tr of transfers) {
+        if (parseIso(tr.date) > date) continue;
+        if (ids.has(tr.toGoalId)) sum += tr.amount;
+        if (ids.has(tr.fromGoalId)) sum -= tr.amount;
+    }
+    return sum;
+}
+
 function accountBalance(accountId) {
     return goalsOfAccount(accountId).reduce((sum, g) => sum + savedForGoal(g.id), 0);
 }
@@ -326,8 +353,9 @@ function reachedDate(goal) {
 }
 
 /* Real deposits (no initial balances, no transfers) inside [from, to) */
-function realDepositsBetween(from, to) {
-    return deposits.filter(d => d.kind !== "initial" && parseIso(d.date) >= from && parseIso(d.date) < to);
+function realDepositsBetween(from, to, goalList = goals) {
+    const ids = new Set(goalList.map(g => g.id));
+    return deposits.filter(d => d.kind !== "initial" && ids.has(d.goalId) && parseIso(d.date) >= from && parseIso(d.date) < to);
 }
 
 /* Sum of monthly rates of all active (not reached) goals */
@@ -349,6 +377,7 @@ async function loadData() {
     accounts = data.accounts || [];
     goals = data.goals || [];
     goals.forEach(normalizePrognoseOverrides);
+    goals.forEach(g => { if (!accountById(g.accountId)) g.accountId = null; });
     deposits = data.deposits || [];
     transfers = data.transfers || [];
 }

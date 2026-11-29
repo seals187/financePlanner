@@ -2473,6 +2473,20 @@ tbody tr:hover {
     color: var(--muted);
 }
 
+/* Label + hint on the left, switch on the right */
+.gf-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+/* Small note on goals that are left out of the overall progress */
+.excluded-hint {
+    white-space: nowrap;
+    opacity: 0.8;
+}
+
 .field-error,
 .form-error {
     margin-top: 6px;
