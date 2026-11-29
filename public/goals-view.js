@@ -347,21 +347,44 @@ function renderTimeline(list) {
     '</div>';
 }
 
+/* Year labels of a mini timeline, leaving room at both ends */
+function miniYearLabels(range, maxLeft) {
+    let labels = "";
+    for (let y = range.now.getFullYear() + 1; y <= range.end.getFullYear(); y++) {
+        const left = positionIn(range, new Date(y, 0, 1), range.now);
+        if (left > 14 && left < maxLeft) labels += '<span style="left:' + left + '%">' + y + '</span>';
+    }
+    return labels;
+}
+
+/* Mobile: each card runs from today to its own end (Prognose or target
+   date), so a goal reached soon is as readable as one that takes years */
+function ownCardRange(goal, now) {
+    const end = forecastDate(goal) || targetDateOf(goal);
+    if (!end) return null;
+    const span = Math.max(addMonths(monthStart(end), 1) - now, addMonths(now, 1) - now);
+    return { start: now, now, end: new Date(now.getTime() + span / 0.92), until: monthStart(end) };
+}
+
 /* ---- Cards (desktop grid + mobile list) ---- */
 function renderGoalCards(list) {
-    const range = getTimeRange(list.filter(g => !isReached(g)));
-    const from = range.now;
-
-    let yearLabels = "";
-    for (let y = from.getFullYear() + 1; y <= range.end.getFullYear(); y++) {
-        const left = positionIn(range, new Date(y, 0, 1), from);
-        if (left > 14 && left < 90) yearLabels += '<span style="left:' + left + '%">' + y + '</span>';
-    }
+    const shared = getTimeRange(list.filter(g => !isReached(g)));
+    const sharedYears = miniYearLabels(shared, 90);
+    const mobile = isMobileView();
 
     return '<div class="gcards">' + list.map(goal => {
         const pct = goalPercent(goal);
         const reached = isReached(goal);
+        const own = mobile && !reached ? ownCardRange(goal, shared.now) : null;
+        const range = own || shared;
+        const from = range.now;
         const bar = reached ? { left: 0, width: 100, marker: null } : barGeometry(goal, range, from);
+        let yearLabels = sharedYears;
+        if (own) {
+            const months = monthsBetween(from, own.until);
+            yearLabels = miniYearLabels(own, 55) + '<span class="last">' + formatMonthYear(own.until) + ' · ' +
+                (months > 0 ? tf("dash.inMonths", { n: months }) : t("stages.thisMonth")) + '</span>';
+        }
         const open = goal.id === selectedGoalId;
         return '<div class="gcard' + (open ? ' selected' : '') + (isGoalInFuture(goal) ? ' future' : '') + (reached ? ' reached' : '') +
             '" style="--gc:' + goalDisplayColor(goal) + '" onclick="selectGoal(' + goal.id + ')">' +

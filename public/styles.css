@@ -4074,3 +4074,18 @@ a.tool-btn { text-decoration: none; }
     font-size: 11px;
     white-space: nowrap;
 }
+
+/* Mobile cards: own time axis, end date on the right */
+.mini-labels .last {
+    right: 0;
+    transform: none;
+}
+
+/* Narrow cards: long hints end in "…" instead of running under the amounts */
+.gcard-side { flex: none; }
+.gcard-sub .excluded-hint {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
